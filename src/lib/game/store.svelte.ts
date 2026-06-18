@@ -5,12 +5,18 @@
  *   The skater auto-rides a pendulum across the half-pipe — you never steer it.
  *   As it rises toward each lip, a TRICK WINDOW opens: a target trick name
  *   rides the ghost-trail and you race to *type* it before the skater drops
- *   back down. Finish in time → you land it, score + combo climb, the rhythm
- *   speeds up. Miss the window → the combo resets, but the ride never stops.
+ *   back down. The instant a window opens, time dilates into SLOW-MO — a
+ *   cinematic bullet-time beat that gives you room to read and commit, win or
+ *   lose. Land it → score + combo climb, a freeze-frame "hit-stop" punches,
+ *   the camera kicks. Miss it → you bail and lose a life. Three bails ends the
+ *   run and your score goes on the board.
  *
- * Because the game hands you the word, there's no "what should I do?" friction
- * — it's pure read-and-type flow, like a rhythm/typing game. That's what makes
- * it loop "just one more".
+ * Time is modelled with a `timeScale`: real frame time (`realClock`) always
+ * advances, but the *simulation* advances by `realClock * timeScale`. Slowing
+ * timeScale therefore stretches everything — the swing, the spinning trick, and
+ * crucially the trick-window countdown — so slow-mo literally buys you reading
+ * time. The 3D scene + postprocessing read `timeScale`/`slowmo`/`shake` to drive
+ * motion blur, chromatic aberration, vignette and camera shake.
  *
  * Both the 3D scene and the HTML HUD read this same singleton, so they can
  * never drift out of sync.
@@ -25,6 +31,14 @@ const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
 const OPEN_AT = 0.46; //      |phase| at which the trick window opens
 const TRAIL_LEN = 72; //      points retained in the ghost trail
 
+const START_LIVES = 3; //     bails you get before the run ends
+const SLOWMO_WINDOW = 0.5; //  timeScale while a window is open (gentle drama)
+const SLOWMO_TYPING = 0.32; // deeper bullet-time once you commit a keystroke
+const HITSTOP = 0.09; //       seconds of near-freeze on a landed trick
+const LB_KEY = 'rsk.leaderboard.v1';
+const NAME_KEY = 'rsk.name.v1';
+const LB_MAX = 10;
+
 export interface SkaterPose {
   x: number; y: number; z: number;
   slope: number; facing: number;
@@ -33,6 +47,13 @@ export interface SkaterPose {
   airing: boolean;
 }
 
+export interface Score {
+  name: string;
+  score: number;
+}
+
+export type Phase = 'ready' | 'playing' | 'over';
+
 /** Non-reactive ring buffer of recent board positions for the neon trail. */
 export const trailPoints: THREE.Vector3[] = Array.from(
   { length: TRAIL_LEN },
@@ -40,14 +61,47 @@ export const trailPoints: THREE.Vector3[] = Array.from(
 );
 let trailHead = 0;
 
+// ── leaderboard persistence (localStorage, top-10) ───────────────────────
+function loadBoard(): Score[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(LB_KEY) ?? '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((e): e is Score => typeof e?.name === 'string' && typeof e?.score === 'number')
+      .sort((a, b) => b.score - a.score)
+      .slice(0, LB_MAX);
+  } catch {
+    return [];
+  }
+}
+function saveBoard(board: Score[]) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(LB_KEY, JSON.stringify(board));
+  } catch {
+    /* private mode / quota — non-fatal, board stays in-memory */
+  }
+}
+function lastName(): string {
+  if (typeof localStorage === 'undefined') return '';
+  return localStorage.getItem(NAME_KEY) ?? '';
+}
+
 class GameState {
-  // ── clock + motion ──────────────────────────────────────────────
-  clock = $state(0);
-  started = $state(false);
+  // ── phase + clock + motion ──────────────────────────────────────
+  phase = $state<Phase>('ready');
+  clock = $state(0); //     simulation time (scaled by timeScale)
+  realClock = 0; //         wall-clock time (never scaled); drives slow-mo easing
   pose: SkaterPose = $state({
     x: 0, y: 0, z: 0, slope: 0, facing: 1,
     roll: 0, yaw: 0, shuv: 0, squash: 1, airing: false,
   });
+
+  // ── time dilation + camera shake (read by the scene + postprocessing) ──
+  timeScale = $state(1); //  1 = real time, → 0.32 in bullet-time
+  shake = $state(0); //      0..1 decaying screen-shake impulse
+  private hitStopUntil = 0; // realClock instant the landing freeze-frame ends
 
   // ── active trick animation (the visible pop) ────────────────────
   activeTrick = $state<Trick | null>(null);
@@ -61,7 +115,7 @@ class GameState {
   private armed = true; //  one window per approach to a lip
   private landedThisWindow = false;
   private windowOpenedAt = 0;
-  private windowDur = 1; // seconds the current window stays open
+  private windowDur = 1; // sim-seconds the current window stays open
   inputStatus = $state<'idle' | 'typing' | 'miss'>('idle');
   private missClearAt = 0;
 
@@ -71,6 +125,12 @@ class GameState {
   best = $state(0);
   landed = $state(0);
   missed = $state(0);
+  lives = $state(START_LIVES);
+
+  // ── leaderboard + name entry (the run-over screen) ──────────────
+  board = $state<Score[]>(loadBoard());
+  nameEntry = $state('');
+  pendingScore = $state(0);
 
   // ── transient banners ───────────────────────────────────────────
   flash = $state<{ trick: Trick; gained: number; mult: number } | null>(null);
@@ -98,10 +158,57 @@ class GameState {
     if (!this.windowOpen) return 0;
     return Math.max(0, Math.min(1, 1 - (this.clock - this.windowOpenedAt) / this.windowDur));
   }
+  /** 0 (real time) → 1 (deepest bullet-time). Drives the cinematic effects. */
+  get slowmo() {
+    return Math.max(0, Math.min(1, (1 - this.timeScale) / (1 - SLOWMO_TYPING)));
+  }
+  /** Does the current run's score earn a spot on the board? */
+  get madeBoard() {
+    return (
+      this.board.length < LB_MAX || this.pendingScore > (this.board[this.board.length - 1]?.score ?? 0)
+    );
+  }
 
-  // ── keyboard entry ──────────────────────────────────────────────
-  type(key: string) {
-    this.started = true;
+  // ── input router: one entry point, behaviour depends on the phase ──
+  /** Every physical/soft keystroke flows through here (see App.svelte). */
+  key(k: string) {
+    if (this.phase === 'ready') {
+      // Anything starts a run — six-year-old simple, no "click here first".
+      if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k.length === 1) this.start();
+      return;
+    }
+    if (this.phase === 'playing') {
+      this.type(k);
+      return;
+    }
+    // phase === 'over' → typing edits your name for the board.
+    if (k === 'Enter') {
+      this.commit();
+    } else if (k === 'Backspace') {
+      this.nameEntry = this.nameEntry.slice(0, -1);
+    } else if (k.length === 1 && /[a-z0-9 ]/i.test(k) && this.nameEntry.length < 12) {
+      this.nameEntry += k;
+    }
+  }
+
+  /** Begin a fresh run. Keeps the board + best; resets the run economy. */
+  start() {
+    this.phase = 'playing';
+    this.score = 0;
+    this.combo = 0;
+    this.landed = 0;
+    this.missed = 0;
+    this.lives = START_LIVES;
+    this.activeTrick = null;
+    this.flash = null;
+    this.bail = false;
+    this.closeWindow();
+    this.armed = true;
+    this.timeScale = 1;
+  }
+
+  // ── in-window typing ────────────────────────────────────────────
+  private type(key: string) {
     if (key === 'Backspace') {
       if (this.matchLen > 0) this.matchLen -= 1;
       return;
@@ -118,17 +225,18 @@ class GameState {
     } else {
       // Forgiving: wrong key doesn't reset progress, just a quick shake.
       this.inputStatus = 'miss';
-      this.missClearAt = this.clock + 0.3;
+      this.missClearAt = this.realClock + 0.3;
     }
   }
 
   /** Tap a chip (mobile) — lands the trick directly, ignoring the window. */
   tap(trick: Trick) {
-    this.started = true;
+    if (this.phase === 'ready') this.start();
+    if (this.phase !== 'playing') return;
     this.land(trick);
   }
 
-  /** Resolve a landed trick: pop animation + bank points. */
+  /** Resolve a landed trick: hit-stop + camera kick + bank points. */
   private land(trick: Trick) {
     this.activeTrick = trick;
     this.trickStart = this.clock;
@@ -138,9 +246,11 @@ class GameState {
     this.best = Math.max(this.best, this.score);
     this.landed += 1;
     this.flash = { trick, gained, mult: this.multiplier };
-    this.flashClearAt = this.clock + 1.5;
+    this.flashClearAt = this.realClock + 1.5;
     this.landedThisWindow = true;
     this.squashPulse = 1;
+    this.hitStopUntil = this.realClock + HITSTOP; // freeze-frame punch
+    this.kick(0.5 + Math.min(this.combo, 10) * 0.03);
     this.closeWindow();
   }
 
@@ -169,9 +279,30 @@ class GameState {
     return pool[Math.floor(Math.random() * pool.length)] ?? TRICKS[0];
   }
 
+  /** Nudge the decaying screen-shake impulse (clamped to 1). */
+  private kick(amount: number) {
+    this.shake = Math.min(1, this.shake + amount);
+  }
+
   // ── per-frame update, called from the scene's render loop ────────
   update(delta: number) {
-    const dt = Math.min(delta, 1 / 20);
+    const rdt = Math.min(delta, 1 / 20); // clamp huge frames (tab refocus)
+    this.realClock += rdt;
+
+    // Ease the global time-scale toward its target. Snap *into* slow-mo /
+    // freeze fast (punchy), drift *out* of it slower (cinematic release).
+    let target = 1;
+    if (this.phase === 'playing' && this.windowOpen) {
+      target = this.matchLen > 0 ? SLOWMO_TYPING : SLOWMO_WINDOW;
+    }
+    if (this.realClock < this.hitStopUntil) target = 0.02; // landing freeze-frame
+    const lambda = target < this.timeScale ? 24 : 7;
+    this.timeScale += (target - this.timeScale) * (1 - Math.exp(-lambda * rdt));
+
+    // Screen-shake impulse decays in real time so it reads through slow-mo.
+    this.shake = Math.max(0, this.shake - rdt * 3.0);
+
+    const dt = rdt * this.timeScale; // simulation time step (dilated)
     this.clock += dt;
     const t = this.clock;
 
@@ -185,7 +316,7 @@ class GameState {
     // Trick-window state machine: arm at the bottom, open on the climb,
     // close on the way back down (a miss if nothing landed).
     if (absP < 0.25) this.armed = true;
-    if (this.started && this.armed && !this.windowOpen && outward && absP > OPEN_AT) {
+    if (this.phase === 'playing' && this.armed && !this.windowOpen && outward && absP > OPEN_AT) {
       this.armed = false;
       this.openWindow(Math.sign(phase) || 1);
     }
@@ -226,19 +357,47 @@ class GameState {
     trailHead = (trailHead + 1) % TRAIL_LEN;
     trailPoints[trailHead].set(this.pose.x, this.pose.y + 0.6, this.pose.z);
 
-    // Clear transient states.
-    if (this.inputStatus === 'miss' && t >= this.missClearAt) this.inputStatus = 'typing';
-    if (this.flash && t >= this.flashClearAt) this.flash = null;
-    if (this.bail && t >= this.bailClearAt) this.bail = false;
+    // Clear transient states (timed in real seconds).
+    if (this.inputStatus === 'miss' && this.realClock >= this.missClearAt) this.inputStatus = 'typing';
+    if (this.flash && this.realClock >= this.flashClearAt) this.flash = null;
+    if (this.bail && this.realClock >= this.bailClearAt) this.bail = false;
   }
 
+  /** A blown window: break the combo, bail, lose a life, maybe end the run. */
   private miss() {
-    if (this.combo > 0) {
-      this.combo = 0;
-      this.bail = true;
-      this.bailClearAt = this.clock + 1.0;
-    }
+    this.combo = 0;
+    this.bail = true;
+    this.bailClearAt = this.realClock + 1.0;
     this.missed += 1;
+    this.kick(0.85);
+    this.lives -= 1;
+    if (this.lives <= 0) this.endRun();
+  }
+
+  /** Out of lives: freeze the economy and open the name-entry / board screen. */
+  private endRun() {
+    this.phase = 'over';
+    this.pendingScore = this.score;
+    this.nameEntry = lastName();
+    this.activeTrick = null;
+    this.closeWindow();
+  }
+
+  /** Commit the run's score to the local board and return to the start screen. */
+  commit() {
+    const name = (this.nameEntry.trim() || 'anon').slice(0, 12);
+    this.board = [...this.board, { name, score: this.pendingScore }]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, LB_MAX);
+    saveBoard(this.board);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(NAME_KEY, name);
+      } catch {
+        /* non-fatal */
+      }
+    }
+    this.phase = 'ready';
   }
 
   /** Ordered trail points (oldest → newest) for building the tube geometry. */

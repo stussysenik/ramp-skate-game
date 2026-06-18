@@ -1,26 +1,49 @@
 <script lang="ts">
   /**
-   * Hud.svelte — the mobile-first game UI layered over the canvas.
+   * Hud.svelte — the HTML game UI layered over the WebGL canvas.
    *
-   * It does three jobs:
-   *   1. THE LOOP — show the timed trick prompt (the target word you race to
-   *      type, with a depleting timer) plus score/combo, landed flashes, bails.
-   *   2. CASUAL INPUT — tappable trick chips so it plays with no keyboard.
-   *   3. THE CAMPAIGN — a persistent CTA bar + an in-game "shop" of Ramp value
-   *      props, every button linking out to demo / card / careers.
+   * It's a pure reactive *view* over the `game` store (it never simulates) and
+   * it switches on `game.phase`:
+   *   · ready   → start screen: the mark, "press enter to skate", the board
+   *   · playing → the live loop: score / combo / lives, the timed trick prompt,
+   *               landed + bail stickers, and the always-visible touch controls
+   *   · over    → run-over screen: type your name, see where you land on the board
    *
-   * The HUD never simulates; it's a reactive view over the `game` store.
+   * MOBILE: the trick chips ARE the controls — big, tappable, always on screen —
+   * and an animated "tap a move" arrow points right at them so there's never a
+   * hidden gesture to discover. A hidden field summons the soft keyboard for
+   * players who'd rather type.
    */
+  import { tweened } from 'svelte/motion';
+  import { cubicOut } from 'svelte/easing';
   import { game } from '../game/store.svelte';
   import { TRICKS } from '../game/tricks';
-  import { CAMPAIGN, LINKS, SHOP } from './marketing';
+  import { COPY, CREDIT, LINKS } from './marketing';
   import RampLogo from './RampLogo.svelte';
 
-  const scoreText = $derived(game.score.toLocaleString('en-US'));
-  let showShop = $state(false);
+  // Score counts up smoothly instead of snapping — small, satisfying detail.
+  const shownScore = tweened(0, { duration: 450, easing: cubicOut });
+  $effect(() => {
+    shownScore.set(game.score);
+  });
+  const scoreText = $derived(Math.round($shownScore).toLocaleString('en-US'));
+
+  // Cinematic letterbox bars ride in with the slow-mo amount.
+  const barH = $derived(`${game.slowmo * 6.2}vh`);
+
+  // The board with the in-progress run spliced in at its live rank (on 'over').
+  const liveBoard = $derived.by(() => {
+    const rows = game.board.map((e) => ({ ...e, live: false }));
+    if (game.phase === 'over') {
+      const entry = { name: game.nameEntry.trim() || '…', score: game.pendingScore, live: true };
+      rows.push(entry);
+      rows.sort((a, b) => b.score - a.score);
+    }
+    return rows.slice(0, 8);
+  });
 
   // Hidden field summons the mobile soft keyboard; we forward its InputEvents
-  // into the same trick parser (soft keyboards don't fire reliable keydowns).
+  // into the same router (soft keyboards don't fire reliable keydowns).
   let hidden: HTMLInputElement | undefined = $state();
   function summonKeyboard() {
     hidden?.focus();
@@ -28,37 +51,51 @@
   function onSoftInput(e: Event) {
     const ev = e as InputEvent;
     if (ev.inputType === 'deleteContentBackward') {
-      game.type('Backspace');
+      game.key('Backspace');
     } else if (ev.data && ev.data.length === 1) {
-      // Only single-character insertions are real keystrokes; multi-char
-      // insertions are browser autofill / paste and are ignored.
-      game.type(ev.data);
+      game.key(ev.data);
     }
     if (ev.target) (ev.target as HTMLInputElement).value = '';
   }
 </script>
 
-<!-- ── top: brand + score/combo (single-line, tabular) ─────────────────── -->
-<header class="hud-top">
-  <div class="brand"><RampLogo size={26} /><span class="brand-tag">skate</span></div>
-  <div class="stats">
-    <div class="stat">
-      <span class="stat-k">SCORE</span>
-      <span class="stat-v">{scoreText}</span>
-    </div>
-    <div class="stat combo" class:hot={game.combo > 1}>
-      <span class="stat-k">COMBO</span>
-      <span class="stat-v">×{game.multiplier}</span>
-    </div>
-  </div>
-</header>
+<!-- ── cinematic slow-mo letterbox ─────────────────────────────────────── -->
+<div class="bars" aria-hidden="true">
+  <div class="bar top" style:height={barH}></div>
+  <div class="bar bottom" style:height={barH}></div>
+</div>
 
-<!-- ── center: the timed trick prompt (ride the ghost-trail, type the word) ─ -->
-{#if game.started && game.windowOpen && game.target}
-  <div class="prompt" style:--c={game.target.color}>
-    <div class="prompt-tag">RIDE THE TRAIL — TYPE IT</div>
+<!-- ── top bar: brand · score · combo · lives (playing) ────────────────── -->
+{#if game.phase === 'playing'}
+  <header class="hud-top">
+    <div class="brand"><RampLogo size={24} /><span class="brand-tag">skate</span></div>
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-k">score</span>
+        <span class="stat-v">{scoreText}</span>
+      </div>
+      <div class="stat combo" class:hot={game.combo > 1}>
+        <span class="stat-k">combo</span>
+        <span class="stat-v">×{game.multiplier}</span>
+      </div>
+      <div class="stat lives" aria-label="{game.lives} lives left">
+        <span class="stat-k">lives</span>
+        <span class="pips">
+          {#each { length: 3 } as _, i (i)}
+            <span class="pip" class:out={i >= game.lives}></span>
+          {/each}
+        </span>
+      </div>
+    </div>
+  </header>
+{/if}
+
+<!-- ── center: the timed trick prompt (ride the trail, type the word) ───── -->
+{#if game.phase === 'playing' && game.windowOpen && game.target}
+  <div class="prompt" class:shake={game.inputStatus === 'miss'} style:--c={game.target.color}>
+    <div class="prompt-tag">type it</div>
     <div class="prompt-word">
-      <span class="hit">{game.typed}</span><span class="miss">{game.rest}</span>
+      <span class="hit">{game.typed}</span><span class="rest">{game.rest}</span>
     </div>
     <div class="prompt-bar"><div class="prompt-fill" style:transform="scaleX({game.windowFrac})"></div></div>
   </div>
@@ -78,106 +115,110 @@
 
 <!-- bail sticker -->
 {#if game.bail}
-  <div class="bail">BAILED!</div>
+  <div class="bail">bail</div>
 {/if}
 
-<!-- ── start / hook overlay ────────────────────────────────────────────── -->
-{#if !game.started}
-  <div class="start">
-    <div class="start-card">
-      <RampLogo size={40} />
-      <h1>{CAMPAIGN.hook}</h1>
-      <p>{CAMPAIGN.sub}</p>
-      <div class="start-how">A trick rides the trail at every lip. <b>Type it</b> before you land — or tap a chip. Chain combos. Don't bail.</div>
-      <button class="btn btn-primary" onclick={summonKeyboard}>Tap to skate ▸</button>
-      <a class="start-demo" href={LINKS.demo} target="_blank" rel="noopener">or schedule a Ramp demo →</a>
-    </div>
-  </div>
-{/if}
-
-<!-- ── bottom dock: input + chips + campaign bar ───────────────────────── -->
-<footer class="dock">
-  <button class="ghostbox" onclick={summonKeyboard} aria-label="Type the trick">
-    <span class="ghost-hint">tap &amp; type the trick</span>
-    <input
-      bind:this={hidden}
-      class="hidden-input"
-      type="text"
-      autocomplete="off"
-      autocapitalize="none"
-      autocorrect="off"
-      spellcheck="false"
-      inputmode="text"
-      aria-hidden="true"
-      name="rsk-trick"
-      data-lpignore="true"
-      data-1p-ignore="true"
-      data-form-type="other"
-      oninput={onSoftInput}
-    />
-  </button>
-
-  <div class="chips">
-    {#each TRICKS as trick (trick.name)}
-      <button class="chip" class:armed={game.target === trick} style:--c={trick.color} onclick={() => game.tap(trick)}>
-        <span class="chip-name">{trick.label}</span>
-        <span class="chip-pts">{trick.points}</span>
+<!-- ── start screen ─────────────────────────────────────────────────────── -->
+{#if game.phase === 'ready'}
+  <div class="screen">
+    <div class="card">
+      <RampLogo size={44} />
+      <div class="card-tag">{COPY.title}</div>
+      <button class="cue" onclick={() => { summonKeyboard(); game.start(); }}>
+        <span class="cue-key">press enter</span>
+        <span class="cue-sub">to skate</span>
       </button>
-    {/each}
-  </div>
+      <p class="how">{COPY.how}</p>
 
-  <div class="cta">
-    <span class="cta-hook">{CAMPAIGN.hook}</span>
-    <div class="cta-actions">
-      <a class="btn btn-ghost" href={LINKS.demo} target="_blank" rel="noopener">Schedule a demo</a>
-      <button class="btn btn-primary" onclick={() => (showShop = true)}>🛒 Shop</button>
-    </div>
-  </div>
-</footer>
-
-<!-- ── in-game shop: Ramp value props as power-ups ─────────────────────── -->
-{#if showShop}
-  <div
-    class="sheet-scrim"
-    role="button"
-    tabindex="0"
-    aria-label="Close shop"
-    onclick={() => (showShop = false)}
-    onkeydown={(e) => e.key === 'Escape' && (showShop = false)}
-  >
-    <div
-      class="sheet"
-      role="dialog"
-      aria-label="Ramp shop"
-      tabindex="-1"
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={() => {}}
-    >
-      <div class="sheet-head">
-        <div>
-          <div class="sheet-title">RAMP POWER-UPS</div>
-          <div class="sheet-sub">Real perks. Equip them off the ramp.</div>
+      {#if game.board.length}
+        <div class="board">
+          <div class="board-h">best runs</div>
+          {#each game.board.slice(0, 5) as e, i (i + e.name + e.score)}
+            <div class="row">
+              <span class="rank">{i + 1}</span>
+              <span class="who">{e.name}</span>
+              <span class="pts">{e.score.toLocaleString('en-US')}</span>
+            </div>
+          {/each}
         </div>
-        <button class="sheet-x" onclick={() => (showShop = false)} aria-label="Close">✕</button>
-      </div>
+      {/if}
+    </div>
+    <div class="credit">{COPY.by}</div>
+  </div>
+{/if}
 
-      <div class="shop-grid">
-        {#each SHOP as item (item.title)}
-          <a class="shop-item" style:--c={item.color} href={item.href} target="_blank" rel="noopener">
-            <span class="shop-icon">{item.icon}</span>
-            <span class="shop-text">
-              <span class="shop-name">{item.title}</span>
-              <span class="shop-blurb">{item.blurb}</span>
-            </span>
-            <span class="shop-buy"><span class="shop-price">{item.price}</span><span class="shop-cta">{item.cta} ▸</span></span>
-          </a>
+<!-- ── run-over screen: type your name, land on the board ──────────────── -->
+{#if game.phase === 'over'}
+  <div class="screen over">
+    <div class="card">
+      <div class="over-tag">{COPY.over}</div>
+      <div class="over-score">{game.pendingScore.toLocaleString('en-US')}</div>
+      <div class="over-sub">{game.madeBoard ? 'you made the board —' : 'name your run —'} type your name</div>
+
+      <button class="name" onclick={summonKeyboard} aria-label="Type your name">
+        <span class="name-val">{game.nameEntry || ' '}</span><span class="caret"></span>
+      </button>
+
+      <div class="board">
+        {#each liveBoard as e, i (i + e.name + e.score)}
+          <div class="row" class:live={e.live}>
+            <span class="rank">{i + 1}</span>
+            <span class="who">{e.name}</span>
+            <span class="pts">{e.score.toLocaleString('en-US')}</span>
+          </div>
         {/each}
       </div>
 
-      <div class="sheet-foot">
-        <a class="btn btn-primary wide" href={LINKS.demo} target="_blank" rel="noopener">Get hooked — schedule a demo</a>
-        <a class="sheet-careers" href={LINKS.careers} target="_blank" rel="noopener">psst — Ramp is hiring designers →</a>
-      </div>
+      <button class="cue small" onclick={() => { summonKeyboard(); game.commit(); }}>
+        <span class="cue-key">press enter</span>
+        <span class="cue-sub">to skate again</span>
+      </button>
     </div>
   </div>
 {/if}
+
+<!-- ── always-visible touch controls (the trick chips) ─────────────────── -->
+{#if game.phase === 'playing'}
+  <footer class="dock">
+    <div class="hint" aria-hidden="true">
+      <span class="hint-arrow">▾</span>
+      <span class="hint-text">type or tap a move</span>
+      <span class="hint-arrow">▾</span>
+    </div>
+    <div class="chips">
+      {#each TRICKS as trick (trick.name)}
+        <button
+          class="chip"
+          class:armed={game.target === trick}
+          style:--c={trick.color}
+          onclick={() => game.tap(trick)}
+        >
+          <span class="chip-name">{trick.label}</span>
+          <span class="chip-pts">{trick.points}</span>
+        </button>
+      {/each}
+    </div>
+  </footer>
+{/if}
+
+<!-- hidden field (always present): summons the mobile soft keyboard for both
+     trick-typing and name entry; its keystrokes route through game.key -->
+<input
+  bind:this={hidden}
+  class="hidden-input"
+  type="text"
+  autocomplete="off"
+  autocapitalize="none"
+  autocorrect="off"
+  spellcheck="false"
+  inputmode="text"
+  aria-hidden="true"
+  name="rsk-trick"
+  data-lpignore="true"
+  data-1p-ignore="true"
+  data-form-type="other"
+  oninput={onSoftInput}
+/>
+
+<!-- quiet corner mark: Ramp is the vibe, not the pitch -->
+<a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">{CREDIT}</a>

@@ -17,6 +17,7 @@
   import Skater from './Skater.svelte';
   import GhostTrail from './GhostTrail.svelte';
   import Branding from './Branding.svelte';
+  import Postprocessing from './Postprocessing.svelte';
 
   let cam = $state<THREE.PerspectiveCamera>();
   const camPos = new THREE.Vector3(0, 8, 26);
@@ -45,11 +46,23 @@
     look.set(x * 0.34 + facing * 1.0, 5.2 + y * 0.32, 0);
     cam.lookAt(look);
 
-    // Gentle speed-reactive FOV punch during the air for a little impact.
-    const targetFov = airing ? 48 : 45;
+    // Gentle speed-reactive FOV punch during the air, plus a little lens
+    // breathing as we sink into slow-mo, for a touch more drama.
+    const targetFov = (airing ? 48 : 45) + game.slowmo * 2.5;
     cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-5 * dt));
     // Whisper of bank into the turn.
     cam.rotation.z += (facing * -0.025 - cam.rotation.z) * (1 - Math.exp(-4 * dt));
+
+    // Screen-shake on landings + bails. Driven in *real* time (game.realClock)
+    // so the jolt still reads crisply even while the sim is in bullet-time.
+    const sh = game.shake;
+    if (sh > 0.001) {
+      const k = sh * sh; // ease so small impulses stay subtle
+      const rt = game.realClock;
+      cam.rotation.z += Math.sin(rt * 96) * k * 0.05;
+      cam.rotation.x += Math.sin(rt * 71 + 1.7) * k * 0.035;
+      cam.rotation.y += Math.cos(rt * 83) * k * 0.03;
+    }
     cam.updateProjectionMatrix();
   });
 </script>
@@ -85,6 +98,8 @@
 <Skater />
 <GhostTrail />
 <Branding />
+<Postprocessing />
+<Postprocessing />
 
 <!-- Soft ground plane to catch the shadow under the bowl. -->
 <T.Mesh position={[0, -3.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
