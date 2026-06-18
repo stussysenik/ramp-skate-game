@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import { surfacePoint, WIDTH } from './halfpipe';
 import { TRICKS, type Trick } from './tricks';
+import { fetchBoard, submitScore } from './leaderboard';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
 const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
@@ -138,6 +139,20 @@ class GameState {
   bail = $state(false);
   private flashClearAt = 0;
   private bailClearAt = 0;
+
+  constructor() {
+    // Pull the global board on load (a no-op in dev / before Redis is provisioned).
+    void this.refresh();
+  }
+
+  /** Pull the global top-N from the server; silently keeps the local cache on failure. */
+  async refresh() {
+    const remote = await fetchBoard();
+    if (remote) {
+      this.board = remote.slice(0, LB_MAX);
+      saveBoard(this.board); //  cache the global snapshot so offline still shows it
+    }
+  }
 
   /** Combo multiplier currently applied (never below 1). */
   get multiplier() {
@@ -384,11 +399,13 @@ class GameState {
     this.nameEntry = lastName();
     this.activeTrick = null;
     this.closeWindow();
+    void this.refresh(); //  show the live global board on the run-over screen
   }
 
-  /** Commit the run's score to the local board and return to the start screen. */
+  /** Commit the run's score to the global board (optimistic locally), then return to start. */
   commit() {
     const name = (this.nameEntry.trim() || 'anon').slice(0, 12);
+    // Optimistic local insert so the board reflects the run instantly — online or off.
     this.board = [...this.board, { name, score: this.pendingScore }]
       .sort((a, b) => b.score - a.score)
       .slice(0, LB_MAX);
@@ -400,6 +417,13 @@ class GameState {
         /* non-fatal */
       }
     }
+    // Push to the shared board; when the server answers, adopt the authoritative top-N.
+    void submitScore(name, this.pendingScore).then((remote) => {
+      if (remote) {
+        this.board = remote.slice(0, LB_MAX);
+        saveBoard(this.board);
+      }
+    });
     this.phase = 'ready';
   }
 
