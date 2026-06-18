@@ -20,23 +20,22 @@ faster than it eases out.
 - **WHEN** the window closes (landed, missed, or expired)
 - **THEN** the time-scale eases back toward 1.0 more slowly than it entered slow-mo
 
-### Requirement: Cinematic effects stay restrained
+### Requirement: Slow-mo carries no lens FX (clean render)
 
-The cinematic post-processing pass MUST stay a gentle baseline with a restrained
-ramp, driven by a single slow-mo intensity value. The radial zoom-blur,
-chromatic aberration, saturation lift, vignette, film grain, and letterbox bars
-SHALL NOT read as "trippy" when trick windows occur back-to-back.
+The slow-mo beat MUST NOT apply any lens-style post-processing — no chromatic
+aberration ("diffraction"), no radial zoom-blur, no saturation lift, no film
+grain, and no letterbox bars. The 3D scene SHALL render crisp at all times; the
+slow-mo is expressed only through time-dilation plus a subtle camera-FOV breath.
 
-#### Scenario: Peak slow-mo intensity
-- **WHEN** slow-mo intensity reaches its maximum
-- **THEN** radial blur, chromatic aberration, saturation lift, and grain stay at
-  roughly half their previous coefficients and the letterbox bars do not exceed
-  3vh in height
+#### Scenario: A trick window opens
+- **WHEN** a trick window opens and time dilates
+- **THEN** the scene stays sharp (no blur/aberration/grain/letterbox) and the
+  only visible change is the slowed motion and a faint FOV breath
 
-#### Scenario: Real time
-- **WHEN** no trick window is open and time-scale is at 1.0
-- **THEN** the cinematic pass applies only its gentle always-on baseline (no
-  visible letterbox bars, minimal vignette/grain)
+#### Scenario: No duplicated render pipeline
+- **WHEN** the scene mounts
+- **THEN** exactly one render path drives the frame (no stacked EffectComposers)
+  so motion can never read as smeared or glitched
 
 ### Requirement: The trick window stays fair as dilation changes
 

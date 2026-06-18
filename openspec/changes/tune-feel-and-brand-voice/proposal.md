@@ -14,12 +14,12 @@ without turning a craft demo into a billboard.
 
 ## What Changes
 
-- Halve the slow-mo cinematic shader intensity (blur, chromatic aberration,
-  saturation lift, grain) so the effect is a gentle baseline plus a restrained
-  ramp, not a screensaver.
+- Remove the cinematic lens-FX layer entirely — chromatic aberration ("diffraction"),
+  radial zoom-blur, saturation lift, grain, and letterbox bars — plus a
+  duplicate `<Postprocessing/>` mount that was stacking two EffectComposers and
+  causing the smeared/glitched motion. The scene now renders crisp.
 - Soften time-dilation from 0.5/0.32 to 0.66/0.52 (window / typing) — one clean
-  hang, not deep bullet-time.
-- Thin the cinematic letterbox bars from 6.2vh → 3.0vh at peak.
+  hang, not deep bullet-time — expressed only through time + a faint FOV breath.
 - Widen the trick window from `2.15/speed` → `2.4/speed` sim-seconds to restore
   the real reading/typing time lost when slow-mo was softened (window time is
   measured in sim-seconds, so less dilation = less wall-clock time per window).
