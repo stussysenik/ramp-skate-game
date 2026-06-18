@@ -35,27 +35,28 @@ export interface Trick {
   tier: 1 | 2 | 3;
 }
 
-// Ramp brand-ish palette: lime/yellow energy against near-black.
-const LIME = '#d6fb51';
-const SUN = '#ffd84d';
-const SKY = '#8be9ff';
-const PUNCH = '#ff7a59';
-const VIOLET = '#c084fc';
+// Knicks-coded heat ladder against near-black: the harder the trick, the hotter
+// it burns. Tier 1 rides on team blue (calm, in control), tier 2 ignites into
+// the orange, tier 3 peaks at a flame-orange. Ramp lime stays the brand mark;
+// these are the move-accent "team colors" (the 10% pop in a 60/30/10 split).
+const KNICKS_BLUE = '#1d8fe1'; //  tier 1 — glide / control (screen-lifted royal)
+const KNICKS_ORANGE = '#f58426'; // tier 2 — pop / rising energy (official orange)
+const KNICKS_FLAME = '#ff5a1f'; //  tier 3 — peak burn (hot red-orange)
 
 export const TRICKS: Trick[] = [
-  { name: 'ollie',      label: 'Ollie',       points: 100,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: LIME,   tier: 1 },
-  { name: 'nollie',     label: 'Nollie',      points: 150,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: LIME,   tier: 1 },
-  { name: 'shuvit',     label: 'Shuv-it',     points: 220,  flip: 0, spin: 0,    shuv: 1, air: 0.7, color: SKY,    tier: 1 },
-  { name: 'manual',     label: 'Manual',      points: 180,  flip: 0, spin: 0,    shuv: 0, air: 0.5, color: SUN,    tier: 1 },
-  { name: 'kickflip',   label: 'Kickflip',    points: 400,  flip: 1, spin: 0,    shuv: 0, air: 0.8, color: SUN,    tier: 2 },
-  { name: 'heelflip',   label: 'Heelflip',    points: 420,  flip: -1, spin: 0,   shuv: 0, air: 0.8, color: SUN,    tier: 2 },
-  { name: '360',        label: '360 Spin',    points: 500,  flip: 0, spin: 1,    shuv: 0, air: 0.9, color: SKY,    tier: 2 },
-  { name: 'varial',     label: 'Varial Flip', points: 650,  flip: 1, spin: 0,    shuv: 1, air: 0.9, color: PUNCH,  tier: 2 },
-  { name: 'hardflip',   label: 'Hardflip',    points: 750,  flip: 1, spin: 0.5,  shuv: 0, air: 0.95, color: PUNCH, tier: 3 },
-  { name: 'bigspin',    label: 'Bigspin',     points: 900,  flip: 0, spin: 1,    shuv: 1, air: 1.0, color: VIOLET, tier: 3 },
-  { name: '540',        label: '540 McTwist', points: 1100, flip: 0, spin: 1.5,  shuv: 0, air: 1.1, color: VIOLET, tier: 3 },
-  { name: 'impossible', label: 'Impossible',  points: 1300, flip: 2, spin: 0,    shuv: 0, air: 1.1, color: PUNCH,  tier: 3 },
-  { name: 'christair',  label: "Christ Air",  points: 1600, flip: 0, spin: 2,    shuv: 0, air: 1.25, color: LIME,  tier: 3 },
+  { name: 'ollie',      label: 'Ollie',       points: 100,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: KNICKS_BLUE,   tier: 1 },
+  { name: 'nollie',     label: 'Nollie',      points: 150,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: KNICKS_BLUE,   tier: 1 },
+  { name: 'shuvit',     label: 'Shuv-it',     points: 220,  flip: 0, spin: 0,    shuv: 1, air: 0.7, color: KNICKS_BLUE,   tier: 1 },
+  { name: 'manual',     label: 'Manual',      points: 180,  flip: 0, spin: 0,    shuv: 0, air: 0.5, color: KNICKS_BLUE,   tier: 1 },
+  { name: 'kickflip',   label: 'Kickflip',    points: 400,  flip: 1, spin: 0,    shuv: 0, air: 0.8, color: KNICKS_ORANGE, tier: 2 },
+  { name: 'heelflip',   label: 'Heelflip',    points: 420,  flip: -1, spin: 0,   shuv: 0, air: 0.8, color: KNICKS_ORANGE, tier: 2 },
+  { name: '360',        label: '360 Spin',    points: 500,  flip: 0, spin: 1,    shuv: 0, air: 0.9, color: KNICKS_ORANGE, tier: 2 },
+  { name: 'varial',     label: 'Varial Flip', points: 650,  flip: 1, spin: 0,    shuv: 1, air: 0.9, color: KNICKS_ORANGE, tier: 2 },
+  { name: 'hardflip',   label: 'Hardflip',    points: 750,  flip: 1, spin: 0.5,  shuv: 0, air: 0.95, color: KNICKS_FLAME, tier: 3 },
+  { name: 'bigspin',    label: 'Bigspin',     points: 900,  flip: 0, spin: 1,    shuv: 1, air: 1.0, color: KNICKS_FLAME,  tier: 3 },
+  { name: '540',        label: '540 McTwist', points: 1100, flip: 0, spin: 1.5,  shuv: 0, air: 1.1, color: KNICKS_FLAME,  tier: 3 },
+  { name: 'impossible', label: 'Impossible',  points: 1300, flip: 2, spin: 0,    shuv: 0, air: 1.1, color: KNICKS_FLAME,  tier: 3 },
+  { name: 'christair',  label: "Christ Air",  points: 1600, flip: 0, spin: 2,    shuv: 0, air: 1.25, color: KNICKS_FLAME, tier: 3 },
 ];
 
 /** Fast lookup by typed name. */
