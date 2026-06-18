@@ -1,3 +1,10 @@
+# [1.3.0](https://github.com/stussysenik/ramp-skate-game/compare/v1.2.0...v1.3.0) (2026-06-18)
+
+
+### Features
+
+* expand trick canon to 31 + skate3 logo slot ([65b7148](https://github.com/stussysenik/ramp-skate-game/commit/65b7148f39512fd6b8327f942aa74e266a778535))
+
 # [1.2.0](https://github.com/stussysenik/ramp-skate-game/compare/v1.1.0...v1.2.0) (2026-06-18)
 
 
