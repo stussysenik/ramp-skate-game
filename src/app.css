@@ -23,7 +23,12 @@
   /* ── type ────────────────────────────────────────────────────────────── */
   --font: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  --fw: 800; /*           the UI lives at one weight */
+  /* Three deliberate weights (all loaded): 800 display, 700 label, 500 body.
+     Weight — not just colour — carries the hierarchy, so it survives the
+     black-and-white test. */
+  --fw: 800; /*           display: hero words + numbers (score, CTA, flash) */
+  --fw-bold: 700; /*      labels: small tracked caps, board rows, chips */
+  --fw-med: 500; /*       body: readable secondary lines */
   --track: 0.02em;
   --track-wide: 0.22em;
 
@@ -102,7 +107,7 @@ html, body {
   box-shadow: var(--stk-sm); padding: 7px 11px;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.brand-tag { font-weight: var(--fw); font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; }
+.brand-tag { font-weight: var(--fw-bold); font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; }
 
 .stats { display: flex; gap: 7px; }
 .stat {
@@ -111,7 +116,7 @@ html, body {
   box-shadow: var(--stk-sm); padding: 6px 11px;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.stat-k { font-size: 8.5px; font-weight: var(--fw); letter-spacing: var(--track-wide); opacity: 0.5; text-transform: uppercase; }
+.stat-k { font-size: 8.5px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); opacity: 0.5; text-transform: uppercase; }
 .stat-v {
   font-weight: var(--fw); font-variant-numeric: tabular-nums;
   font-size: clamp(18px, 5vw, 26px); margin-top: 3px;
@@ -146,7 +151,7 @@ html, body {
 .prompt.shake { animation: nudge 0.3s var(--ease-out); }
 @keyframes nudge { 0%,100% { transform: translate(-50%,-50%); } 25% { transform: translate(-53%,-50%); } 75% { transform: translate(-47%,-50%); } }
 .prompt-tag {
-  font-size: 11px; font-weight: var(--fw); letter-spacing: var(--track-wide); text-transform: uppercase;
+  font-size: 11px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase;
   color: var(--ink); background: var(--c, var(--lime)); padding: 4px 12px; border-radius: var(--pill);
 }
 .prompt-word {
@@ -211,7 +216,7 @@ html, body {
   animation: rise var(--t4) var(--ease-out) both;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
-.card-tag { font-size: 12px; font-weight: var(--fw); letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.55; }
+.card-tag { font-size: 12px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.55; }
 
 /* the "press enter" cue — the single hero affordance */
 .cue {
@@ -224,15 +229,14 @@ html, body {
 .cue:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
 .cue.small { padding: 10px 22px; animation: none; }
 .cue-key { font-weight: var(--fw); font-size: clamp(20px, 6vw, 30px); letter-spacing: -0.01em; }
-.cue-sub { font-weight: var(--fw); font-size: 11px; letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.62; }
+.cue-sub { font-weight: var(--fw-bold); font-size: 11px; letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.62; }
 @keyframes pulse {
   0%, 100% { box-shadow: var(--stk), 0 0 0 0 rgba(214, 251, 81, 0); }
   50% { box-shadow: var(--stk), 0 0 0 10px rgba(214, 251, 81, 0.18); }
 }
-.how { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; opacity: 0.7; max-width: 30ch; }
 /* the earned wink — Ramp's "time is money" in a skater's mouth; quiet, tracked */
 .tagline {
-  margin: 0; font-size: 10px; font-weight: var(--fw); letter-spacing: var(--track-wide);
+  margin: 0; font-size: 10px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide);
   text-transform: uppercase; color: var(--lime-deep); opacity: 0.85;
 }
 
@@ -241,10 +245,10 @@ html, body {
   width: 100%; display: flex; flex-direction: column; gap: 2px;
   border-top: 2px solid var(--line); padding-top: var(--s3); margin-top: 2px;
 }
-.board-h { font-size: 10px; font-weight: var(--fw); letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.45; margin-bottom: var(--s1); }
+.board-h { font-size: 10px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.45; margin-bottom: var(--s1); }
 .row {
   display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: var(--s3);
-  padding: 6px 10px; border-radius: var(--r2); font-weight: var(--fw); font-size: 14px;
+  padding: 6px 10px; border-radius: var(--r2); font-weight: var(--fw-bold); font-size: 14px;
 }
 .row .rank { font-size: 11px; opacity: 0.45; font-variant-numeric: tabular-nums; text-align: left; }
 .row .who { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: lowercase; }
@@ -253,18 +257,18 @@ html, body {
 .row.live .rank { opacity: 0.7; }
 
 .credit {
-  margin-top: var(--s4); font-size: 11px; font-weight: 600; letter-spacing: var(--track);
+  margin-top: var(--s4); font-size: 11px; font-weight: var(--fw-med); letter-spacing: var(--track);
   color: var(--ink); opacity: 0.5;
 }
 
 /* run-over specifics */
-.over-tag { font-size: 13px; font-weight: var(--fw); letter-spacing: var(--track-wide); text-transform: uppercase; color: var(--pink); }
+.over-tag { font-size: 13px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; color: var(--pink); }
 .over-score {
   font-weight: var(--fw); font-size: clamp(48px, 14vw, 78px); line-height: 0.9;
   font-variant-numeric: tabular-nums; -webkit-text-stroke: 2px var(--ink);
   animation: rise var(--t4) var(--ease-spring) both;
 }
-.over-sub { font-size: 12px; font-weight: 700; opacity: 0.62; margin-top: -4px; }
+.over-sub { font-size: 12px; font-weight: var(--fw-med); opacity: 0.66; margin-top: -4px; }
 .name {
   display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 180px;
   padding: 11px 18px; border: 3px solid var(--ink); border-radius: var(--r3); background: var(--paper);
@@ -287,7 +291,7 @@ html, body {
 
 .hint {
   display: inline-flex; align-items: center; gap: 8px;
-  font-size: 11px; font-weight: var(--fw); letter-spacing: var(--track-wide); text-transform: uppercase;
+  font-size: 11px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase;
   color: var(--ink); background: var(--glass); border: 2px solid var(--ink); border-radius: var(--pill);
   padding: 4px 12px; box-shadow: var(--stk-sm);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -315,8 +319,8 @@ html, body {
 }
 .chip:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .chip.armed { background: var(--c); transform: translateY(-2px); box-shadow: var(--stk); }
-.chip-name { font-weight: var(--fw); font-size: 13px; white-space: nowrap; }
-.chip-pts { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.6; }
+.chip-name { font-weight: var(--fw-bold); font-size: 13px; white-space: nowrap; }
+.chip-pts { font-size: 10px; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; opacity: 0.6; }
 
 .hidden-input {
   position: absolute; bottom: 0; left: 50%; width: 1px; height: 1px;
@@ -326,7 +330,7 @@ html, body {
 /* quiet maker's mark, always present in the corner */
 .markout {
   position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
-  z-index: var(--z-mark); font-size: 10px; font-weight: 700; letter-spacing: var(--track);
+  z-index: var(--z-mark); font-size: 10px; font-weight: var(--fw-bold); letter-spacing: var(--track);
   color: var(--ink); opacity: 0.32; text-decoration: none; text-transform: lowercase;
   transition: opacity var(--t2) var(--ease-out);
 }

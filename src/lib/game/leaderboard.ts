@@ -43,12 +43,12 @@ async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] 
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(API, {
-        method,
-        signal: ctrl.signal,
-        headers: body ? { 'content-type': 'application/json' } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      const init: RequestInit = { method, signal: ctrl.signal };
+      if (body !== undefined) {
+        init.headers = { 'content-type': 'application/json' };
+        init.body = JSON.stringify(body);
+      }
+      const res = await fetch(API, init);
       clearTimeout(timer);
 
       // 503 = not provisioned yet, 404 = local dev: both are "no remote", give up quietly.

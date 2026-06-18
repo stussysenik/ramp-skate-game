@@ -119,7 +119,6 @@
         <span class="cue-key">{COPY.start}</span>
         <span class="cue-sub">{COPY.cue}</span>
       </button>
-      <p class="how">{COPY.how}</p>
       <p class="tagline">{COPY.tagline}</p>
 
       {#if game.board.length}

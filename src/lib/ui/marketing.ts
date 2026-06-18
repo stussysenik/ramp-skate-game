@@ -26,12 +26,12 @@ export const CREDIT = 'stüssy senik';
 
 export const COPY = {
   /** Small uppercase tag above the hook. */
-  title: 'ramp · skate',
+  title: 'Ramp · Skate',
   /** Start screen — the hook line (skate cue + Ramp cue in three words). */
   start: 'get on ramp',
   /** The mechanic beneath the hook. */
   cue: 'press enter',
-  how: 'a trick rides the trail at every lip — type it before you land',
+  // how: 'a trick rides the trail at every lip — type it before you land',
   /** The earned wink: a riff on Ramp's "Time is money. Save both." */
   tagline: 'time is money. land both.',
   /** Run-over screen. */
