@@ -33,7 +33,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <main class="stage">
-  <Canvas {dpr} autoRender={false} toneMapping={THREE.ACESFilmicToneMapping} shadows renderMode="always">
+  <Canvas {dpr} toneMapping={THREE.ACESFilmicToneMapping} shadows renderMode="always">
     <Scene />
   </Canvas>
 

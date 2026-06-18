@@ -17,7 +17,6 @@
   import Skater from './Skater.svelte';
   import GhostTrail from './GhostTrail.svelte';
   import Branding from './Branding.svelte';
-  import Postprocessing from './Postprocessing.svelte';
 
   let cam = $state<THREE.PerspectiveCamera>();
   const camPos = new THREE.Vector3(0, 8, 26);
@@ -98,8 +97,6 @@
 <Skater />
 <GhostTrail />
 <Branding />
-<Postprocessing />
-<Postprocessing />
 
 <!-- Soft ground plane to catch the shadow under the bowl. -->
 <T.Mesh position={[0, -3.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

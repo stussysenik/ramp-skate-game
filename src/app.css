@@ -44,7 +44,7 @@
   --t1: 90ms; --t2: 160ms; --t3: 280ms; --t4: 480ms;
 
   /* ── z layers ────────────────────────────────────────────────────────── */
-  --z-bars: 5; --z-hud: 10; --z-screen: 30; --z-mark: 40;
+  --z-hud: 10; --z-screen: 30; --z-mark: 40;
 }
 
 * { box-sizing: border-box; }
@@ -85,17 +85,6 @@ html, body {
 .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 
 /* =============================================================================
-   slow-mo letterbox — bars ride in with bullet-time
-   ============================================================================= */
-.bars { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-bars); }
-.bar {
-  position: absolute; left: 0; right: 0; height: 0;
-  background: #0b0a0f;
-  transition: height 80ms linear;
-}
-.bar.top { top: 0; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06); }
-.bar.bottom { bottom: 0; box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.06); }
-
 /* =============================================================================
    top bar — brand · score · combo · lives
    ============================================================================= */
@@ -241,6 +230,11 @@ html, body {
   50% { box-shadow: var(--stk), 0 0 0 10px rgba(214, 251, 81, 0.18); }
 }
 .how { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; opacity: 0.7; max-width: 30ch; }
+/* the earned wink — Ramp's "time is money" in a skater's mouth; quiet, tracked */
+.tagline {
+  margin: 0; font-size: 10px; font-weight: var(--fw); letter-spacing: var(--track-wide);
+  text-transform: uppercase; color: var(--lime-deep); opacity: 0.85;
+}
 
 /* leaderboard */
 .board {

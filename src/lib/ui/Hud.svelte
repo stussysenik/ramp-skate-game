@@ -28,9 +28,6 @@
   });
   const scoreText = $derived(Math.round($shownScore).toLocaleString('en-US'));
 
-  // Cinematic letterbox bars ride in with the slow-mo amount.
-  const barH = $derived(`${game.slowmo * 6.2}vh`);
-
   // The board with the in-progress run spliced in at its live rank (on 'over').
   const liveBoard = $derived.by(() => {
     const rows = game.board.map((e) => ({ ...e, live: false }));
@@ -58,12 +55,6 @@
     if (ev.target) (ev.target as HTMLInputElement).value = '';
   }
 </script>
-
-<!-- ── cinematic slow-mo letterbox ─────────────────────────────────────── -->
-<div class="bars" aria-hidden="true">
-  <div class="bar top" style:height={barH}></div>
-  <div class="bar bottom" style:height={barH}></div>
-</div>
 
 <!-- ── top bar: brand · score · combo · lives (playing) ────────────────── -->
 {#if game.phase === 'playing'}
@@ -125,10 +116,11 @@
       <RampLogo size={44} />
       <div class="card-tag">{COPY.title}</div>
       <button class="cue" onclick={() => { summonKeyboard(); game.start(); }}>
-        <span class="cue-key">press enter</span>
-        <span class="cue-sub">to skate</span>
+        <span class="cue-key">{COPY.start}</span>
+        <span class="cue-sub">{COPY.cue}</span>
       </button>
       <p class="how">{COPY.how}</p>
+      <p class="tagline">{COPY.tagline}</p>
 
       {#if game.board.length}
         <div class="board">
@@ -170,8 +162,8 @@
       </div>
 
       <button class="cue small" onclick={() => { summonKeyboard(); game.commit(); }}>
-        <span class="cue-key">press enter</span>
-        <span class="cue-sub">to skate again</span>
+        <span class="cue-key">{COPY.again}</span>
+        <span class="cue-sub">{COPY.cue}</span>
       </button>
     </div>
   </div>

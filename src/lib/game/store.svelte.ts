@@ -5,18 +5,19 @@
  *   The skater auto-rides a pendulum across the half-pipe — you never steer it.
  *   As it rises toward each lip, a TRICK WINDOW opens: a target trick name
  *   rides the ghost-trail and you race to *type* it before the skater drops
- *   back down. The instant a window opens, time dilates into SLOW-MO — a
- *   cinematic bullet-time beat that gives you room to read and commit, win or
- *   lose. Land it → score + combo climb, a freeze-frame "hit-stop" punches,
- *   the camera kicks. Miss it → you bail and lose a life. Three bails ends the
- *   run and your score goes on the board.
+ *   back down. The instant a window opens, time eases into SLOW-MO — one clean,
+ *   legible beat that gives you room to read and commit, win or lose. Land it →
+ *   score + combo climb, a brief freeze-frame "hit-stop" punches, the camera
+ *   kicks. Miss it → you bail and lose a life. Three bails ends the run and your
+ *   score goes on the board.
  *
  * Time is modelled with a `timeScale`: real frame time (`realClock`) always
  * advances, but the *simulation* advances by `realClock * timeScale`. Slowing
  * timeScale therefore stretches everything — the swing, the spinning trick, and
  * crucially the trick-window countdown — so slow-mo literally buys you reading
- * time. The 3D scene + postprocessing read `timeScale`/`slowmo`/`shake` to drive
- * motion blur, chromatic aberration, vignette and camera shake.
+ * time. The slow-mo is kept clean: just time-dilation plus a whisper of camera
+ * FOV breathing (see Scene.svelte). `slowmo`/`shake` are read by the scene for
+ * that gentle lens breath and the landing camera kick — no lens glitch FX.
  *
  * Both the 3D scene and the HTML HUD read this same singleton, so they can
  * never drift out of sync.
@@ -32,8 +33,8 @@ const OPEN_AT = 0.46; //      |phase| at which the trick window opens
 const TRAIL_LEN = 72; //      points retained in the ghost trail
 
 const START_LIVES = 3; //     bails you get before the run ends
-const SLOWMO_WINDOW = 0.5; //  timeScale while a window is open (gentle drama)
-const SLOWMO_TYPING = 0.32; // deeper bullet-time once you commit a keystroke
+const SLOWMO_WINDOW = 0.66; // timeScale while a window is open (a gentle hang)
+const SLOWMO_TYPING = 0.52; // a touch deeper once you commit a keystroke — read room, not a trip
 const HITSTOP = 0.09; //       seconds of near-freeze on a landed trick
 const LB_KEY = 'rsk.leaderboard.v1';
 const NAME_KEY = 'rsk.name.v1';
@@ -158,7 +159,7 @@ class GameState {
     if (!this.windowOpen) return 0;
     return Math.max(0, Math.min(1, 1 - (this.clock - this.windowOpenedAt) / this.windowDur));
   }
-  /** 0 (real time) → 1 (deepest bullet-time). Drives the cinematic effects. */
+  /** 0 (real time) → 1 (deepest slow-mo). Drives the gentle camera FOV breath. */
   get slowmo() {
     return Math.max(0, Math.min(1, (1 - this.timeScale) / (1 - SLOWMO_TYPING)));
   }
@@ -262,7 +263,9 @@ class GameState {
     this.windowOpenedAt = this.clock;
     // Window length tracks the swing time from the lip-climb through the air
     // back down — slower swings (low combo) give more time to read & type.
-    this.windowDur = 2.15 / this.speed;
+    // Tuned alongside the gentler slow-mo: less time-dilation means less real
+    // reading time per sim-second, so the window is a touch wider to stay fair.
+    this.windowDur = 2.4 / this.speed;
     void side;
   }
 
