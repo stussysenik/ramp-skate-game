@@ -65,6 +65,30 @@ export function makeWordmarkTexture(color = LIME): THREE.CanvasTexture {
 }
 
 /**
+ * Wordmark on a bold ink panel — reads loud against the bright light-theme sky.
+ */
+export function makeBillboardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 384;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = INK;
+  roundRect(ctx, 0, 0, c.width, c.height, 48);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = LIME;
+  roundRect(ctx, 22, 22, c.width - 44, c.height - 44, 34);
+  ctx.stroke();
+
+  drawRampMark(ctx, 130, 100, 180, LIME);
+  ctx.fillStyle = LIME;
+  ctx.font = '900 240px Arial, Helvetica, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ramp', 360, 196);
+  return finalize(c);
+}
+
+/**
  * A Ramp credit card prop — the literal "ramp card" the game is promoting.
  * Standard card aspect (~1.585:1). Lime accents on ink, chip, masked number.
  */

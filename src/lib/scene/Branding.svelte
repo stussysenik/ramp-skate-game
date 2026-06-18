@@ -10,20 +10,19 @@
   import { T, useTask } from '@threlte/core';
   import { Float } from '@threlte/extras';
   import * as THREE from 'three';
-  import { makeCardTexture, makeWordmarkTexture } from './logoTexture';
+  import { makeCardTexture, makeBillboardTexture } from './logoTexture';
   import { WIDTH, LIP_X } from '../game/halfpipe';
-  import { game } from '../game/store.svelte';
 
   const cardTex = makeCardTexture();
-  const markTex = makeWordmarkTexture();
+  const markTex = makeBillboardTexture();
 
   // A handful of floating cards at fixed, hand-placed spots around the bowl.
   const cards = [
-    { pos: [-13, 11, -4], rot: [0.1, 0.6, 0.15], scale: 1.2 },
-    { pos: [14, 9, -6], rot: [-0.1, -0.7, -0.12], scale: 1.0 },
-    { pos: [0, 15, -9], rot: [0.2, 0, 0], scale: 1.5 },
-    { pos: [-9, 7, 7], rot: [0.0, 0.9, 0.2], scale: 0.85 },
-    { pos: [11, 13, 5], rot: [0.15, -0.5, -0.2], scale: 1.1 },
+    { pos: [-19, 13, -3], rot: [0.1, 0.6, 0.15], scale: 1.2 },
+    { pos: [20, 11, -6], rot: [-0.1, -0.7, -0.12], scale: 1.0 },
+    { pos: [-16, 18, -8], rot: [0.2, 0.3, 0.1], scale: 1.4 },
+    { pos: [-13, 8, 9], rot: [0.0, 0.9, 0.2], scale: 0.85 },
+    { pos: [16, 17, 6], rot: [0.15, -0.5, -0.2], scale: 1.1 },
   ];
 
   // Gently rotate the whole card swarm for a living, campaign-reel feel.
@@ -36,19 +35,19 @@
   const CARD_H = CARD_W / 1.585;
 </script>
 
-<!-- Back-wall hero wordmark, big and proud behind the pipe. -->
-<T.Mesh position={[0, 9, -WIDTH / 2 - 0.4]}>
-  <T.PlaneGeometry args={[26, 9.75]} />
+<!-- Back-wall hero wordmark, set well behind the pipe so it frames, not buries. -->
+<T.Mesh position={[0, 13.5, -WIDTH / 2 - 9]}>
+  <T.PlaneGeometry args={[20, 7.5]} />
   <T.MeshBasicMaterial map={markTex} transparent toneMapped={false} />
 </T.Mesh>
 
 <!-- Wordmark on each side deck wall, facing inward. -->
-<T.Mesh position={[-LIP_X - 1, 9, 0]} rotation={[0, Math.PI / 2, 0]}>
-  <T.PlaneGeometry args={[16, 6]} />
+<T.Mesh position={[-LIP_X - 1.4, 10.5, 0]} rotation={[0, Math.PI / 2, 0]}>
+  <T.PlaneGeometry args={[13, 4.9]} />
   <T.MeshBasicMaterial map={markTex} transparent toneMapped={false} />
 </T.Mesh>
-<T.Mesh position={[LIP_X + 1, 9, 0]} rotation={[0, -Math.PI / 2, 0]}>
-  <T.PlaneGeometry args={[16, 6]} />
+<T.Mesh position={[LIP_X + 1.4, 10.5, 0]} rotation={[0, -Math.PI / 2, 0]}>
+  <T.PlaneGeometry args={[13, 4.9]} />
   <T.MeshBasicMaterial map={markTex} transparent toneMapped={false} />
 </T.Mesh>
 

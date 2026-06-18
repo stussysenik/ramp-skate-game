@@ -1,40 +1,35 @@
 /**
  * store.svelte.ts — the single reactive brain of the game (Svelte 5 runes).
  *
- * One `GameState` instance owns everything that changes over time: the master
- * clock, the auto-skate motion, the active trick animation, the typed buffer,
- * and the score/combo economy. Both the 3D scene and the HTML HUD read from
- * this same instance, so they never drift out of sync.
+ * THE LOOP (this is the addictive part):
+ *   The skater auto-rides a pendulum across the half-pipe — you never steer it.
+ *   As it rises toward each lip, a TRICK WINDOW opens: a target trick name
+ *   rides the ghost-trail and you race to *type* it before the skater drops
+ *   back down. Finish in time → you land it, score + combo climb, the rhythm
+ *   speeds up. Miss the window → the combo resets, but the ride never stops.
  *
- * Why a class with `$state` fields? In Svelte 5 a `.svelte.ts` module can use
- * runes, and class fields marked `$state` become deeply reactive. Exporting a
- * singleton gives us a tiny, dependency-free global store.
+ * Because the game hands you the word, there's no "what should I do?" friction
+ * — it's pure read-and-type flow, like a rhythm/typing game. That's what makes
+ * it loop "just one more".
  *
- * Performance note: the per-frame trail of past positions is intentionally
- * NOT reactive — it lives in a plain array (`trailPoints`) that the trail mesh
- * reads imperatively, so we don't pay Svelte's reactivity cost 60×/second on a
- * 64-element buffer.
+ * Both the 3D scene and the HTML HUD read this same singleton, so they can
+ * never drift out of sync.
  */
 
 import * as THREE from 'three';
 import { surfacePoint, WIDTH } from './halfpipe';
-import { matchBuffer, type Trick } from './tricks';
+import { TRICKS, type Trick } from './tricks';
 
-const COMBO_WINDOW = 4.5; //  seconds you have to chain the next trick
-const POP_HEIGHT = 5.2; //    how high the skater pops on a trick
-const RIDE_SPEED = 1.35; //   pendulum angular speed (higher = faster loop)
-const TRAIL_LEN = 64; //      number of points retained in the ghost trail
+const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
+const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
+const OPEN_AT = 0.46; //      |phase| at which the trick window opens
+const TRAIL_LEN = 72; //      points retained in the ghost trail
 
-/** Live transform of the skater, written each frame, read by the 3D scene. */
 export interface SkaterPose {
-  x: number;
-  y: number;
-  z: number;
-  slope: number; //  board nose tilt from the ramp surface
-  facing: number; // +1 skating right, -1 skating left
-  roll: number; //   kickflip rotation (board long axis)
-  yaw: number; //    spin rotation (vertical)
-  shuv: number; //   shuvit rotation (board short axis)
+  x: number; y: number; z: number;
+  slope: number; facing: number;
+  roll: number; yaw: number; shuv: number;
+  squash: number; //  vertical squash/stretch for physics juice
   airing: boolean;
 }
 
@@ -51,111 +46,163 @@ class GameState {
   started = $state(false);
   pose: SkaterPose = $state({
     x: 0, y: 0, z: 0, slope: 0, facing: 1,
-    roll: 0, yaw: 0, shuv: 0, airing: false,
+    roll: 0, yaw: 0, shuv: 0, squash: 1, airing: false,
   });
 
-  // ── active trick animation ──────────────────────────────────────
+  // ── active trick animation (the visible pop) ────────────────────
   activeTrick = $state<Trick | null>(null);
   private trickStart = 0;
+  private squashPulse = 0; // decays after a landing for the impact squash
 
-  // ── typing ──────────────────────────────────────────────────────
-  buffer = $state('');
-  /** 'idle' | 'typing' | 'miss' — drives the input box styling. */
+  // ── trick window (the timed challenge) ──────────────────────────
+  windowOpen = $state(false);
+  target = $state<Trick | null>(null);
+  matchLen = $state(0); //  how many chars of the target you've typed correctly
+  private armed = true; //  one window per approach to a lip
+  private landedThisWindow = false;
+  private windowOpenedAt = 0;
+  private windowDur = 1; // seconds the current window stays open
   inputStatus = $state<'idle' | 'typing' | 'miss'>('idle');
   private missClearAt = 0;
 
   // ── score economy ───────────────────────────────────────────────
   score = $state(0);
   combo = $state(0);
-  comboTimer = $state(0);
   best = $state(0);
-  landedCount = $state(0);
+  landed = $state(0);
+  missed = $state(0);
 
-  // ── transient "trick landed" banner ─────────────────────────────
+  // ── transient banners ───────────────────────────────────────────
   flash = $state<{ trick: Trick; gained: number; mult: number } | null>(null);
+  bail = $state(false);
   private flashClearAt = 0;
+  private bailClearAt = 0;
 
-  /** The combo multiplier currently applied (never below 1). */
+  /** Combo multiplier currently applied (never below 1). */
   get multiplier() {
     return Math.max(1, this.combo);
   }
+  /** Live pendulum speed — escalates with the combo for rising intensity. */
+  private get speed() {
+    return BASE_SPEED + Math.min(this.combo, 12) * 0.018;
+  }
+  /** The portion of the target already typed (for the highlighted ghost text). */
+  get typed() {
+    return this.target ? this.target.name.slice(0, this.matchLen) : '';
+  }
+  get rest() {
+    return this.target ? this.target.name.slice(this.matchLen) : '';
+  }
+  /** Fraction of the trick window still remaining (1 → just opened, 0 → gone). */
+  get windowFrac() {
+    if (!this.windowOpen) return 0;
+    return Math.max(0, Math.min(1, 1 - (this.clock - this.windowOpenedAt) / this.windowDur));
+  }
 
   // ── keyboard entry ──────────────────────────────────────────────
-  /** Feed a single keydown into the trick parser. */
   type(key: string) {
     this.started = true;
     if (key === 'Backspace') {
-      this.buffer = this.buffer.slice(0, -1);
-      this.inputStatus = this.buffer ? 'typing' : 'idle';
+      if (this.matchLen > 0) this.matchLen -= 1;
       return;
     }
-    if (key === 'Escape') {
-      this.buffer = '';
-      this.inputStatus = 'idle';
-      return;
-    }
-    // Only single alphanumeric characters extend the buffer.
     if (key.length !== 1 || !/[a-z0-9]/i.test(key)) return;
+    if (!this.windowOpen || !this.target) return; // only meaningful in-window
 
-    const next = (this.buffer + key.toLowerCase()).slice(0, 16);
-    const res = matchBuffer(next);
-    if (res.kind === 'none') {
-      // Dead end: reject the keystroke and briefly flash the box red.
+    const ch = key.toLowerCase();
+    const expected = this.target.name[this.matchLen];
+    if (ch === expected) {
+      this.matchLen += 1;
+      this.inputStatus = 'typing';
+      if (this.matchLen >= this.target.name.length) this.land(this.target);
+    } else {
+      // Forgiving: wrong key doesn't reset progress, just a quick shake.
       this.inputStatus = 'miss';
-      this.missClearAt = this.clock + 0.35;
-      return;
+      this.missClearAt = this.clock + 0.3;
     }
-    this.buffer = next;
-    this.inputStatus = 'typing';
-    if (res.kind === 'complete') this.land(res.trick);
   }
 
-  /** Perform a trick directly — used by tappable HUD chips (mobile). */
+  /** Tap a chip (mobile) — lands the trick directly, ignoring the window. */
   tap(trick: Trick) {
     this.started = true;
     this.land(trick);
   }
 
-  /** Resolve a completed trick: launch the animation and bank the points. */
+  /** Resolve a landed trick: pop animation + bank points. */
   private land(trick: Trick) {
     this.activeTrick = trick;
     this.trickStart = this.clock;
     this.combo += 1;
-    this.comboTimer = COMBO_WINDOW;
     const gained = trick.points * this.multiplier;
     this.score += gained;
     this.best = Math.max(this.best, this.score);
-    this.landedCount += 1;
+    this.landed += 1;
     this.flash = { trick, gained, mult: this.multiplier };
-    this.flashClearAt = this.clock + 1.6;
-    this.buffer = '';
+    this.flashClearAt = this.clock + 1.5;
+    this.landedThisWindow = true;
+    this.squashPulse = 1;
+    this.closeWindow();
+  }
+
+  private openWindow(side: number) {
+    this.windowOpen = true;
+    this.matchLen = 0;
+    this.landedThisWindow = false;
+    this.target = this.pickTarget();
+    this.windowOpenedAt = this.clock;
+    // Window length tracks the swing time from the lip-climb through the air
+    // back down — slower swings (low combo) give more time to read & type.
+    this.windowDur = 2.15 / this.speed;
+    void side;
+  }
+
+  private closeWindow() {
+    this.windowOpen = false;
+    this.matchLen = 0;
     this.inputStatus = 'idle';
+  }
+
+  /** Choose the next target trick, scaling difficulty with the combo. */
+  private pickTarget(): Trick {
+    const maxTier = Math.min(3, 1 + Math.floor(this.combo / 4));
+    const pool = TRICKS.filter((t) => t.tier <= maxTier && t !== this.target);
+    return pool[Math.floor(Math.random() * pool.length)] ?? TRICKS[0];
   }
 
   // ── per-frame update, called from the scene's render loop ────────
   update(delta: number) {
-    // Clamp delta so a tab-switch doesn't teleport the skater.
     const dt = Math.min(delta, 1 / 20);
     this.clock += dt;
     const t = this.clock;
 
-    // Auto-skate: a pendulum sweep across the half-pipe. sin() naturally
-    // slows at the lips (velocity → 0), giving a satisfying hang at the top.
-    const p = Math.sin(t * RIDE_SPEED);
-    const vel = Math.cos(t * RIDE_SPEED); // sign = travel direction
-    const s = surfacePoint(p);
+    // Auto-skate pendulum. sin() naturally hangs at the lips (vel → 0).
+    const phase = Math.sin(t * this.speed);
+    const vel = Math.cos(t * this.speed);
+    const absP = Math.abs(phase);
+    const outward = Math.sign(phase) === Math.sign(vel); // climbing toward a lip
+    const s = surfacePoint(phase);
 
-    // Trick animation overlay.
-    let popY = 0;
-    let roll = 0, yaw = 0, shuv = 0;
-    let airing = false;
+    // Trick-window state machine: arm at the bottom, open on the climb,
+    // close on the way back down (a miss if nothing landed).
+    if (absP < 0.25) this.armed = true;
+    if (this.started && this.armed && !this.windowOpen && outward && absP > OPEN_AT) {
+      this.armed = false;
+      this.openWindow(Math.sign(phase) || 1);
+    }
+    if (this.windowOpen && t - this.windowOpenedAt >= this.windowDur) {
+      if (!this.landedThisWindow) this.miss();
+      this.closeWindow();
+    }
+
+    // Trick pop animation overlay.
+    let popY = 0, roll = 0, yaw = 0, shuv = 0, airing = false;
     if (this.activeTrick) {
       const k = (t - this.trickStart) / this.activeTrick.air;
       if (k >= 1) {
-        this.activeTrick = null; // landed
+        this.activeTrick = null;
+        this.squashPulse = 1; // landing impact
       } else {
         airing = true;
-        // Smooth pop arc up and back down (half sine).
         popY = Math.sin(k * Math.PI) * POP_HEIGHT;
         const tau = Math.PI * 2;
         roll = this.activeTrick.flip * tau * k;
@@ -164,37 +211,34 @@ class GameState {
       }
     }
 
-    const facing = Math.abs(vel) < 0.02 ? this.pose.facing : Math.sign(vel) || 1;
+    // Squash/stretch: stretch in the air, snappy squash pulse on landing.
+    this.squashPulse = Math.max(0, this.squashPulse - dt * 4);
+    const squash = airing ? 1.1 : 1 - this.squashPulse * 0.28;
+
+    const facing = absP < 0.02 ? this.pose.facing : Math.sign(vel) || 1;
     this.pose = {
-      x: s.x,
-      y: s.y + popY,
-      z: 0,
-      slope: s.slope,
-      facing,
-      roll,
-      yaw,
-      shuv,
-      airing,
+      x: s.x, y: s.y + popY, z: 0,
+      slope: s.slope, facing,
+      roll, yaw, shuv, squash, airing,
     };
 
-    // Push the current board position into the ghost-trail ring buffer.
+    // Push board position into the ghost-trail ring buffer.
     trailHead = (trailHead + 1) % TRAIL_LEN;
     trailPoints[trailHead].set(this.pose.x, this.pose.y + 0.6, this.pose.z);
 
-    // Combo countdown.
-    if (this.combo > 0) {
-      this.comboTimer -= dt;
-      if (this.comboTimer <= 0) {
-        this.combo = 0;
-        this.comboTimer = 0;
-      }
-    }
-
-    // Clear transient UI states on their timers.
-    if (this.inputStatus === 'miss' && t >= this.missClearAt) {
-      this.inputStatus = this.buffer ? 'typing' : 'idle';
-    }
+    // Clear transient states.
+    if (this.inputStatus === 'miss' && t >= this.missClearAt) this.inputStatus = 'typing';
     if (this.flash && t >= this.flashClearAt) this.flash = null;
+    if (this.bail && t >= this.bailClearAt) this.bail = false;
+  }
+
+  private miss() {
+    if (this.combo > 0) {
+      this.combo = 0;
+      this.bail = true;
+      this.bailClearAt = this.clock + 1.0;
+    }
+    this.missed += 1;
   }
 
   /** Ordered trail points (oldest → newest) for building the tube geometry. */
@@ -210,5 +254,5 @@ class GameState {
 export const game = new GameState();
 export const RAMP_WIDTH = WIDTH;
 
-// Dev-only handle for debugging/automated visual checks in the browser console.
+// Dev-only handle for debugging / automated visual checks in the browser.
 if (import.meta.env.DEV) (globalThis as Record<string, unknown>).game = game;

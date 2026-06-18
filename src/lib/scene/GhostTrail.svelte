@@ -41,32 +41,24 @@
   }
 
   useTask(() => {
-    rebuild(core, 0.18);
-    rebuild(glow, 0.5);
-    const tint = game.activeTrick?.color ?? '#8be9ff';
+    rebuild(core, 0.2);
+    rebuild(glow, 0.6);
+    // While a trick is in the air the trail flares to that trick's color;
+    // otherwise it's hot magenta — the "ghost-trail you follow and type on".
+    const tint = game.activeTrick?.color ?? '#ff2d87';
     if (core) ((core.material as THREE.MeshBasicMaterial).color as THREE.Color).set(tint);
     if (glow) ((glow.material as THREE.MeshBasicMaterial).color as THREE.Color).set(tint);
   });
 </script>
 
+<!-- Fat soft halo (normal blending so it reads on the light sky). -->
 <T.Mesh bind:ref={glow} frustumCulled={false}>
   <T.TubeGeometry />
-  <T.MeshBasicMaterial
-    color="#8be9ff"
-    transparent
-    opacity={0.16}
-    blending={THREE.AdditiveBlending}
-    depthWrite={false}
-  />
+  <T.MeshBasicMaterial color="#ff2d87" transparent opacity={0.22} depthWrite={false} />
 </T.Mesh>
 
+<!-- Bright core ribbon. -->
 <T.Mesh bind:ref={core} frustumCulled={false}>
   <T.TubeGeometry />
-  <T.MeshBasicMaterial
-    color="#8be9ff"
-    transparent
-    opacity={0.92}
-    blending={THREE.AdditiveBlending}
-    depthWrite={false}
-  />
+  <T.MeshBasicMaterial color="#ff2d87" transparent opacity={0.95} depthWrite={false} toneMapped={false} />
 </T.Mesh>
