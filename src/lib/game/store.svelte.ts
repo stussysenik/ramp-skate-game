@@ -280,7 +280,10 @@ class GameState {
     // back down — slower swings (low combo) give more time to read & type.
     // Tuned alongside the gentler slow-mo: less time-dilation means less real
     // reading time per sim-second, so the window is a touch wider to stay fair.
-    this.windowDur = 2.4 / this.speed;
+    // Longer trick names (the deep cuts) earn a little extra time so a 12-letter
+    // word under the clock isn't unfair next to a 5-letter one.
+    const nameLen = this.target?.name.length ?? 8;
+    this.windowDur = (2.4 + Math.max(0, nameLen - 9) * 0.18) / this.speed;
     void side;
   }
 

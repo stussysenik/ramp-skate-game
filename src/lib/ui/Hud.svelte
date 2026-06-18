@@ -17,7 +17,7 @@
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { game } from '../game/store.svelte';
-  import { TRICKS } from '../game/tricks';
+  import { HERO_TRICKS } from '../game/tricks';
   import { COPY, CREDIT, LINKS } from './marketing';
   import RampLogo from './RampLogo.svelte';
 
@@ -115,6 +115,15 @@
     <div class="card">
       <RampLogo size={44} />
       <div class="card-tag">{COPY.title}</div>
+      <!-- Skate 3 mark: drop public/skate3-logo.svg (or .png + change ext) to show it.
+           Hidden gracefully until the asset exists — no broken-image icon. -->
+      <img
+        class="s3-mark"
+        src="{import.meta.env.BASE_URL}skate3-logo.svg"
+        alt=""
+        aria-hidden="true"
+        onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+      />
       <button class="cue" onclick={() => { summonKeyboard(); game.start(); }}>
         <span class="cue-key">{COPY.start}</span>
         <span class="cue-sub">{COPY.cue}</span>
@@ -177,7 +186,7 @@
       <span class="hint-arrow">▾</span>
     </div>
     <div class="chips">
-      {#each TRICKS as trick (trick.name)}
+      {#each HERO_TRICKS as trick (trick.name)}
         <button
           class="chip"
           class:armed={game.target === trick}

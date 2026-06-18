@@ -217,6 +217,7 @@ html, body {
 }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
 .card-tag { font-size: 12px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.55; }
+.s3-mark { width: clamp(120px, 46%, 200px); height: auto; opacity: 0.9; }
 
 /* the "press enter" cue — the single hero affordance */
 .cue {
