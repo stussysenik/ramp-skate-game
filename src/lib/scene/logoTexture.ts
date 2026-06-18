@@ -1,0 +1,127 @@
+/**
+ * logoTexture.ts — Ramp branding drawn onto <canvas> and uploaded as textures.
+ *
+ * Drawing the wordmark + a credit-card prop ourselves (instead of loading a
+ * font/SVG over the network) means the branding ALWAYS renders, even offline,
+ * and gives us crisp control over the Ramp look: near-black + lime accent.
+ *
+ * Each helper returns a THREE.CanvasTexture ready to drop on a material's map.
+ */
+
+import * as THREE from 'three';
+
+const LIME = '#d6fb51';
+const INK = '#0b0b0d';
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, w: number, h: number, r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** The little "ramp" mark: a right-triangle wedge = a literal ramp. */
+function drawRampMark(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s);
+  ctx.lineTo(x + s, y + s);
+  ctx.lineTo(x + s, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function finalize(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Transparent wordmark for wall billboards: a ramp wedge + "ramp" in lime.
+ */
+export function makeWordmarkTexture(color = LIME): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 384;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  drawRampMark(ctx, 120, 96, 190, color);
+
+  ctx.fillStyle = color;
+  ctx.font = '900 250px Arial, Helvetica, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ramp', 360, 200);
+  return finalize(c);
+}
+
+/**
+ * A Ramp credit card prop — the literal "ramp card" the game is promoting.
+ * Standard card aspect (~1.585:1). Lime accents on ink, chip, masked number.
+ */
+export function makeCardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1012;
+  c.height = 638;
+  const ctx = c.getContext('2d')!;
+
+  // Card body with a subtle vertical sheen.
+  const g = ctx.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, '#16161a');
+  g.addColorStop(1, INK);
+  ctx.fillStyle = g;
+  roundRect(ctx, 0, 0, c.width, c.height, 56);
+  ctx.fill();
+
+  // Lime hairline frame.
+  ctx.strokeStyle = 'rgba(214,251,81,0.55)';
+  ctx.lineWidth = 4;
+  roundRect(ctx, 18, 18, c.width - 36, c.height - 36, 44);
+  ctx.stroke();
+
+  // Wordmark.
+  drawRampMark(ctx, 70, 70, 66, LIME);
+  ctx.fillStyle = LIME;
+  ctx.font = '900 96px Arial, Helvetica, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ramp', 156, 108);
+
+  // Chip.
+  const chip = ctx.createLinearGradient(70, 240, 190, 330);
+  chip.addColorStop(0, '#e9e2a1');
+  chip.addColorStop(1, '#b6a94f');
+  ctx.fillStyle = chip;
+  roundRect(ctx, 70, 240, 124, 92, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(132, 240); ctx.lineTo(132, 332);
+  ctx.moveTo(70, 286); ctx.lineTo(194, 286);
+  ctx.stroke();
+
+  // Masked number.
+  ctx.fillStyle = '#f4f4f0';
+  ctx.font = '700 70px "Courier New", monospace';
+  ctx.fillText('••••  ••••  ••••  0625', 70, 440);
+
+  // Footer.
+  ctx.fillStyle = 'rgba(244,244,240,0.65)';
+  ctx.font = '700 40px Arial, sans-serif';
+  ctx.fillText('SKATE CLUB', 70, 540);
+  ctx.fillStyle = LIME;
+  ctx.textAlign = 'right';
+  ctx.fillText('UNLIMITED AIR', c.width - 70, 540);
+  ctx.textAlign = 'left';
+
+  return finalize(c);
+}

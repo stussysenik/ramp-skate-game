@@ -1,0 +1,82 @@
+/**
+ * tricks.ts — the trick "dictionary" for Ramp Skate.
+ *
+ * The whole game is keyboard-driven: you type a trick's `name` and the skater
+ * performs it. Each trick is pure data describing how many rotations to apply
+ * on three independent axes during the air time:
+ *
+ *   - flip : rotation around the board's roll axis  (kickflip / heelflip)
+ *   - spin : rotation around the world vertical axis (180 / 360 / 540)
+ *   - shuv : rotation around the board's yaw axis    (shuvit / bigspin)
+ *
+ * Keeping tricks as data (not code) means the HUD, the matcher and the 3D
+ * animation all read from one source of truth. Add a row here and it shows up
+ * in the playable trick list automatically.
+ */
+
+export interface Trick {
+  /** what you type (lowercase, may contain digits) */
+  name: string;
+  /** how it reads on the HUD */
+  label: string;
+  /** base score before the combo multiplier */
+  points: number;
+  /** full board flips (roll axis) over the air */
+  flip: number;
+  /** full body spins (vertical axis) over the air */
+  spin: number;
+  /** full shuvit rotations (board yaw) over the air */
+  shuv: number;
+  /** seconds of air time the animation lasts */
+  air: number;
+  /** accent color used for the flash + trail tint */
+  color: string;
+  /** difficulty tier, drives the chip styling */
+  tier: 1 | 2 | 3;
+}
+
+// Ramp brand-ish palette: lime/yellow energy against near-black.
+const LIME = '#d6fb51';
+const SUN = '#ffd84d';
+const SKY = '#8be9ff';
+const PUNCH = '#ff7a59';
+const VIOLET = '#c084fc';
+
+export const TRICKS: Trick[] = [
+  { name: 'ollie',      label: 'Ollie',       points: 100,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: LIME,   tier: 1 },
+  { name: 'nollie',     label: 'Nollie',      points: 150,  flip: 0, spin: 0,    shuv: 0, air: 0.6, color: LIME,   tier: 1 },
+  { name: 'shuvit',     label: 'Shuv-it',     points: 220,  flip: 0, spin: 0,    shuv: 1, air: 0.7, color: SKY,    tier: 1 },
+  { name: 'manual',     label: 'Manual',      points: 180,  flip: 0, spin: 0,    shuv: 0, air: 0.5, color: SUN,    tier: 1 },
+  { name: 'kickflip',   label: 'Kickflip',    points: 400,  flip: 1, spin: 0,    shuv: 0, air: 0.8, color: SUN,    tier: 2 },
+  { name: 'heelflip',   label: 'Heelflip',    points: 420,  flip: -1, spin: 0,   shuv: 0, air: 0.8, color: SUN,    tier: 2 },
+  { name: '360',        label: '360 Spin',    points: 500,  flip: 0, spin: 1,    shuv: 0, air: 0.9, color: SKY,    tier: 2 },
+  { name: 'varial',     label: 'Varial Flip', points: 650,  flip: 1, spin: 0,    shuv: 1, air: 0.9, color: PUNCH,  tier: 2 },
+  { name: 'hardflip',   label: 'Hardflip',    points: 750,  flip: 1, spin: 0.5,  shuv: 0, air: 0.95, color: PUNCH, tier: 3 },
+  { name: 'bigspin',    label: 'Bigspin',     points: 900,  flip: 0, spin: 1,    shuv: 1, air: 1.0, color: VIOLET, tier: 3 },
+  { name: '540',        label: '540 McTwist', points: 1100, flip: 0, spin: 1.5,  shuv: 0, air: 1.1, color: VIOLET, tier: 3 },
+  { name: 'impossible', label: 'Impossible',  points: 1300, flip: 2, spin: 0,    shuv: 0, air: 1.1, color: PUNCH,  tier: 3 },
+  { name: 'christair',  label: "Christ Air",  points: 1600, flip: 0, spin: 2,    shuv: 0, air: 1.25, color: LIME,  tier: 3 },
+];
+
+/** Fast lookup by typed name. */
+export const TRICK_BY_NAME = new Map(TRICKS.map((t) => [t.name, t]));
+
+/** All trick names, longest-first — lets the matcher prefer fuller matches. */
+const NAMES = TRICKS.map((t) => t.name).sort((a, b) => b.length - a.length);
+
+export type MatchResult =
+  | { kind: 'complete'; trick: Trick }
+  | { kind: 'partial' } // buffer is a prefix of some trick, keep typing
+  | { kind: 'none' }; //   buffer can't lead anywhere
+
+/**
+ * Classify the current typed buffer against the trick dictionary.
+ * Exact name → complete. Prefix of a name → partial. Otherwise → none.
+ */
+export function matchBuffer(buffer: string): MatchResult {
+  if (!buffer) return { kind: 'partial' };
+  const exact = TRICK_BY_NAME.get(buffer);
+  if (exact) return { kind: 'complete', trick: exact };
+  if (NAMES.some((n) => n.startsWith(buffer))) return { kind: 'partial' };
+  return { kind: 'none' };
+}

@@ -1,0 +1,177 @@
+/* =============================================================================
+   Ramp Skate — global styles + HUD.
+   Palette: ink #07070b, lime #d6fb51, plus per-trick accents via --c.
+   Mobile-first and fully responsive; the canvas fills the viewport and the HUD
+   floats on top with safe-area padding.
+   ============================================================================= */
+
+:root {
+  --ink: #07070b;
+  --lime: #d6fb51;
+  --ink-soft: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.1);
+  --font: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--ink);
+  color: #f4f4f0;
+  font-family: var(--font);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app { height: 100%; }
+
+.stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; }
+.stage canvas { display: block; touch-action: none; }
+
+.overlay { position: absolute; inset: 0; pointer-events: none; }
+.overlay button, .overlay input { pointer-events: auto; }
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 35%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  mix-blend-mode: multiply;
+}
+
+/* ── top bar ──────────────────────────────────────────────────────────── */
+.topbar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 4vw, 34px) 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brandtext { display: flex; flex-direction: column; line-height: 1; }
+.brandsub {
+  font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase;
+  font-size: 13px; color: #f4f4f0;
+}
+.brandtag {
+  margin-top: 4px; font-size: 9.5px; letter-spacing: 0.28em;
+  text-transform: uppercase; color: rgba(244, 244, 240, 0.45);
+}
+.economy { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.score { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.score-label { font-size: 10px; letter-spacing: 0.3em; color: rgba(244, 244, 240, 0.5); }
+.score-value {
+  font-weight: 800; font-variant-numeric: tabular-nums;
+  font-size: clamp(26px, 6vw, 40px); color: var(--lime);
+  text-shadow: 0 0 24px rgba(214, 251, 81, 0.35);
+}
+.combo { display: flex; align-items: center; gap: 8px; opacity: 0.55; transition: opacity 0.2s; }
+.combo.hot { opacity: 1; }
+.combo-mult { font-weight: 800; font-size: 15px; color: #fff; font-variant-numeric: tabular-nums; }
+.combo-bar { width: clamp(70px, 22vw, 130px); height: 5px; border-radius: 99px; background: var(--ink-soft); overflow: hidden; }
+.combo-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--lime), #8be9ff);
+  box-shadow: 0 0 12px rgba(214, 251, 81, 0.6);
+  transition: width 0.1s linear;
+}
+
+/* ── center trick flash ───────────────────────────────────────────────── */
+.flash {
+  position: absolute; top: 28%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center; pointer-events: none;
+  animation: pop 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.flash-name {
+  font-weight: 800; font-size: clamp(34px, 9vw, 76px);
+  letter-spacing: -0.02em; color: var(--c); text-transform: uppercase;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.flash-points { margin-top: 4px; font-weight: 700; font-size: clamp(16px, 3.4vw, 24px); color: #fff; font-variant-numeric: tabular-nums; }
+.flash-mult { margin-left: 10px; color: var(--c); letter-spacing: 0.12em; font-size: 0.8em; }
+@keyframes pop {
+  0% { opacity: 0; transform: translate(-50%, -42%) scale(0.7); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  22% { transform: translate(-50%, -50%) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(0.96); }
+}
+
+/* ── onboarding ───────────────────────────────────────────────────────── */
+.onboard { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; pointer-events: none; }
+.onboard-card {
+  max-width: 440px; text-align: center;
+  background: rgba(10, 10, 14, 0.55); border: 1px solid var(--line);
+  border-radius: 20px; padding: 26px 28px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.onboard-card h1 { margin: 0 0 8px; font-size: clamp(22px, 5vw, 30px); letter-spacing: -0.02em; }
+.onboard-card p { margin: 0 0 16px; color: rgba(244, 244, 240, 0.62); font-size: 14px; line-height: 1.5; }
+.keys { display: flex; gap: 6px; justify-content: center; }
+kbd {
+  font-family: var(--mono); font-size: 13px; min-width: 26px; padding: 6px 0;
+  border-radius: 7px; background: #15161c; border: 1px solid var(--line);
+  border-bottom-width: 3px; color: var(--lime); text-align: center;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── bottom dock: ghost input + trick chips ───────────────────────────── */
+.dock {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 0 clamp(10px, 3vw, 28px) calc(14px + env(safe-area-inset-bottom));
+}
+.ghostbox {
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
+  min-width: min(340px, 80vw); min-height: 58px; padding: 12px 22px;
+  border-radius: 16px; background: rgba(10, 10, 14, 0.6); border: 1.5px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font: inherit; color: inherit; cursor: text; transition: border-color 0.15s, transform 0.1s;
+}
+.ghostbox.miss { border-color: #ff5470; animation: shake 0.32s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.ghosttext {
+  font-weight: 800; font-size: clamp(24px, 6vw, 34px); letter-spacing: 0.04em;
+  color: var(--lime); text-shadow: 0 0 20px rgba(214, 251, 81, 0.4); text-transform: lowercase;
+}
+.ghosthint { font-size: clamp(15px, 4vw, 19px); color: rgba(244, 244, 240, 0.4); letter-spacing: 0.02em; }
+.caret { width: 3px; height: clamp(24px, 6vw, 32px); background: var(--lime); border-radius: 2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.hidden-input {
+  position: absolute; inset: 0; opacity: 0; border: 0; background: transparent;
+  font-size: 16px; cursor: text;
+}
+.chips {
+  display: flex; gap: 8px; width: 100%; max-width: 980px;
+  overflow-x: auto; padding: 2px 4px 4px; scrollbar-width: none;
+  justify-content: flex-start; scroll-snap-type: x proximity;
+}
+.chips::-webkit-scrollbar { display: none; }
+@media (min-width: 760px) { .chips { flex-wrap: wrap; justify-content: center; overflow: visible; } }
+.chip {
+  scroll-snap-align: start; flex: 0 0 auto;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 9px 14px; border-radius: 12px;
+  background: rgba(16, 17, 22, 0.72); border: 1px solid var(--line); border-left: 3px solid var(--c);
+  color: #f4f4f0; font: inherit; cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.1s, background 0.15s, box-shadow 0.15s;
+}
+.chip:hover { background: rgba(28, 30, 38, 0.85); }
+.chip:active {
+  transform: scale(0.94);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent), 0 0 26px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.chip-name { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.chip-pts { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--c); letter-spacing: 0.08em; }
+.chip.tier3 .chip-name { color: #fff; }
+@media (max-width: 480px) { .brandtag { display: none; } }

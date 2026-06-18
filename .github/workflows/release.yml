@@ -1,0 +1,43 @@
+name: Release
+
+# Runs semantic-release on every push to main. It reads the conventional-commit
+# history since the last tag, decides the next semver, updates CHANGELOG.md +
+# package.json, tags the commit, and publishes a GitHub Release.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write # create tags, commits, and GitHub Releases
+  issues: write # comment on released issues
+  pull-requests: write # comment on released PRs
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: semantic-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # semantic-release needs full history + tags
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
