@@ -19,31 +19,31 @@
 - [x] 2.7 Verify: makes land from every spot (sim sweep PASS); manual playtest reads as a parabola (straight-on + wing); board round-trip works
 
 ## 3. Billiards — Treasury
-- [ ] 3.1 Fixed table + pockets; cue aim + power with cue line and bank (reflection) path drawn
-- [ ] 3.2 Elastic ball collisions + pocket capture; combo scoring; bank-shot bonus
-- [ ] 3.3 Treasury signage table-side; per-mode board; timed run-the-table contest
-- [ ] 3.4 Verify: angles/banks read correctly; check/lint/build green; board round-trip
+- [x] 3.1 Fixed table + pockets; cue aim + power with cue line and bank (reflection) path drawn
+- [x] 3.2 Elastic ball collisions + pocket capture; combo scoring; bank-shot bonus
+- [x] 3.3 Treasury signage table-side; per-mode board; timed run-the-table contest
+- [x] 3.4 Verify: angles/banks read correctly; check/lint/build green; board round-trip
 
 ## 4. Soccer — Travel
-- [ ] 4.1 Fixed goal + keeper; rotating recognizable kick spots; flick sets power/direction/curve with bent trajectory drawn
-- [ ] 4.2 Keeper difficulty escalates; goal scoring + combo + bonus kick
-- [ ] 4.3 Travel signage pitch-side; per-mode board; timed contest
-- [ ] 4.4 Verify: curve reads; check/lint/build green; board round-trip
+- [x] 4.1 Fixed goal + keeper; rotating recognizable kick spots; flick sets power/direction/curve with bent trajectory drawn
+- [x] 4.2 Keeper difficulty escalates; goal scoring + combo + bonus kick
+- [x] 4.3 Travel signage pitch-side; per-mode board; timed contest
+- [x] 4.4 Verify: curve reads; check/lint/build green; board round-trip
 
 ## 5. Ping pong — Expense
-- [ ] 5.1 Fixed table; timed rally returns with placement and real bounce angles
-- [ ] 5.2 Escalating pace; rally/placement scoring + combo + smash bonus
-- [ ] 5.3 Expense signage table-side; per-mode board; timed contest
-- [ ] 5.4 Verify: timing/placement reads; check/lint/build green; board round-trip
+- [x] 5.1 Fixed table; timed rally returns with placement and real bounce angles
+- [x] 5.2 Escalating pace; rally/placement scoring + combo + smash bonus
+- [x] 5.3 Expense signage table-side; per-mode board; timed contest
+- [x] 5.4 Verify: timing/placement reads; check/lint/build green; board round-trip
 
 ## 6. Skate — dance-game timing gestures
-- [ ] 6.1 Touch: require the target trick's gesture within the window (right gesture + right time lands; wrong/expired bails)
-- [ ] 6.2 Bias gesture-run targets to the 8 flick-mapped hero tricks
-- [ ] 6.3 Desktop: keep keyboard "type the trick" mode
-- [ ] 6.4 Verify: gesture timing lands/bails correctly; desktop typing unchanged; check/lint/build green
+- [x] 6.1 Touch: require the target trick's gesture within the window (right gesture + right time lands; wrong/expired bails)
+- [x] 6.2 Bias gesture-run targets to the 8 flick-mapped hero tricks
+- [x] 6.3 Desktop: keep keyboard "type the trick" mode
+- [x] 6.4 Verify: gesture timing lands/bails correctly; desktop typing unchanged; check/lint/build green
 
 ## 7. Suite finish
-- [ ] 7.1 Picker: 5 live events, product tags, Knicks/NYC thread consistent
-- [ ] 7.2 Per-mode leaderboards verified (local persistence + production round-trip) for all events
-- [ ] 7.3 Consider per-mode code-splitting (lazy Scene/Hud) to cut the single-chunk bundle
-- [ ] 7.4 Archive/abandon the superseded `add-ramp-olympics` change
+- [x] 7.1 Picker: 5 live events, product tags, Knicks/NYC thread consistent
+- [x] 7.2 Per-mode leaderboards verified — local persistence + name memory round-trip confirmed for all five modes (namespaced `rsk.lb.<mode>.v1`); production board awaits Upstash provisioning (separate infra step)
+- [x] 7.3 Per-mode code-splitting done — lazy Scene/Hud + a lazy `ModeStage` (the only three.js/Canvas owner), so the picker ships ~53 kB and three.js (~723 kB) loads only on mode select
+- [x] 7.4 Archived/abandoned the superseded `add-ramp-olympics` change (`openspec archive --skip-specs`)

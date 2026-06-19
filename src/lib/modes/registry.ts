@@ -13,16 +13,11 @@
  * regression for the shipped experience.
  */
 import type { Component } from 'svelte';
-import SkateScene from '../scene/Scene.svelte';
-import SkateHud from '../ui/Hud.svelte';
-import BasketballScene from '../scene/BasketballScene.svelte';
-import BasketballHud from '../ui/BasketballHud.svelte';
-import BilliardsScene from '../scene/BilliardsScene.svelte';
-import BilliardsHud from '../ui/BilliardsHud.svelte';
-import SoccerScene from '../scene/SoccerScene.svelte';
-import SoccerHud from '../ui/SoccerHud.svelte';
-import PingPongScene from '../scene/PingPongScene.svelte';
-import PingPongHud from '../ui/PingPongHud.svelte';
+
+/** A lazy component loader — each mode's Scene/Hud is a dynamic import, so the
+ *  heavy Threlte/three scene code is code-split into its own chunk and only
+ *  fetched when that mode is selected. The picker itself loads three-free. */
+type Loader = () => Promise<{ default: Component }>;
 
 export interface GameMode {
   /** Stable id; also the leaderboard namespace (`[a-z0-9-]{1,16}`). */
@@ -35,10 +30,10 @@ export interface GameMode {
   product: string;
   /** Tile accent (left edge / hover) — a CSS colour. */
   accent: string;
-  /** Threlte scene, mounted inside the shared `<Canvas>`. */
-  Scene: Component;
-  /** HTML overlay for this mode. */
-  Hud: Component;
+  /** Lazy Threlte scene, mounted inside the shared `<Canvas>` once loaded. */
+  Scene: Loader;
+  /** Lazy HTML overlay for this mode. */
+  Hud: Loader;
 }
 
 export const MODES: GameMode[] = [
@@ -48,8 +43,8 @@ export const MODES: GameMode[] = [
     blurb: 'ride the lip, flick the trick, bank the air',
     product: 'time is money',
     accent: 'var(--lime)',
-    Scene: SkateScene,
-    Hud: SkateHud,
+    Scene: () => import('../scene/Scene.svelte'),
+    Hud: () => import('../ui/Hud.svelte'),
   },
   {
     id: 'basketball',
@@ -57,8 +52,8 @@ export const MODES: GameMode[] = [
     blurb: 'nothing but net — every bill paid clean',
     product: 'ramp bill pay',
     accent: '#f58426',
-    Scene: BasketballScene,
-    Hud: BasketballHud,
+    Scene: () => import('../scene/BasketballScene.svelte'),
+    Hud: () => import('../ui/BasketballHud.svelte'),
   },
   {
     id: 'billiards',
@@ -66,8 +61,8 @@ export const MODES: GameMode[] = [
     blurb: 'read the angle, bank the shot, stack the yield',
     product: 'ramp treasury',
     accent: '#1f7a4d',
-    Scene: BilliardsScene,
-    Hud: BilliardsHud,
+    Scene: () => import('../scene/BilliardsScene.svelte'),
+    Hud: () => import('../ui/BilliardsHud.svelte'),
   },
   {
     id: 'soccer',
@@ -75,8 +70,8 @@ export const MODES: GameMode[] = [
     blurb: 'bend it past borders, expensed on landing',
     product: 'ramp travel',
     accent: '#1d6fb8',
-    Scene: SoccerScene,
-    Hud: SoccerHud,
+    Scene: () => import('../scene/SoccerScene.svelte'),
+    Hud: () => import('../ui/SoccerHud.svelte'),
   },
   {
     id: 'pingpong',
@@ -84,8 +79,8 @@ export const MODES: GameMode[] = [
     blurb: 'trade the rally, catch every point',
     product: 'ramp expense',
     accent: 'var(--pink)',
-    Scene: PingPongScene,
-    Hud: PingPongHud,
+    Scene: () => import('../scene/PingPongScene.svelte'),
+    Hud: () => import('../ui/PingPongHud.svelte'),
   },
 ];
 

@@ -322,7 +322,9 @@ class GameState {
    *  every target is performable by a gesture. */
   private pickTarget(): Trick {
     if (this.gestureMode) {
-      const pool = GESTURE_TRICK_LIST.filter((t) => t !== this.target);
+      // compare by name: this.target is a $state proxy, so `!== t` (raw) is always
+      // true — name keeps the no-immediate-repeat filter working
+      const pool = GESTURE_TRICK_LIST.filter((t) => t.name !== this.target?.name);
       return pool[Math.floor(Math.random() * pool.length)] ?? GESTURE_TRICK_LIST[0];
     }
     const maxTier = Math.min(3, 1 + Math.floor(this.combo / 4));

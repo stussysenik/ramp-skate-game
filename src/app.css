@@ -274,6 +274,10 @@ html, body {
   margin: 0; font-size: 10px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide);
   text-transform: uppercase; color: var(--lime-deep); opacity: 0.85;
 }
+.loading {
+  font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase;
+  font-size: 13px; color: var(--ink); opacity: 0.6;
+}
 
 /* leaderboard */
 .board {
