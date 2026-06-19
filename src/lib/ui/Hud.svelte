@@ -114,25 +114,15 @@
   <div class="screen">
     <div class="card">
       <RampLogo size={44} />
-      <div class="card-tag">{COPY.title}</div>
-      <!-- Skate 3 mark: drop public/skate3-logo.svg (or .png + change ext) to show it.
-           Hidden gracefully until the asset exists — no broken-image icon. -->
-      <img
-        class="s3-mark"
-        src="{import.meta.env.BASE_URL}skate3-logo.svg"
-        alt=""
-        aria-hidden="true"
-        onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-      />
       <button class="cue" onclick={() => { summonKeyboard(); game.start(); }}>
         <span class="cue-key">{COPY.start}</span>
         <span class="cue-sub">{COPY.cue}</span>
       </button>
       <p class="tagline">{COPY.tagline}</p>
 
-      {#if game.board.length}
-        <div class="board">
-          <div class="board-h">best runs</div>
+      <div class="board">
+        <div class="board-h">best runs</div>
+        {#if game.board.length}
           {#each game.board.slice(0, 5) as e, i (i + e.name + e.score)}
             <div class="row">
               <span class="rank">{i + 1}</span>
@@ -140,10 +130,11 @@
               <span class="pts">{e.score.toLocaleString('en-US')}</span>
             </div>
           {/each}
-        </div>
-      {/if}
+        {:else}
+          <div class="board-empty">no runs yet — land one and you're #1, worldwide</div>
+        {/if}
+      </div>
     </div>
-    <div class="credit">{COPY.by}</div>
   </div>
 {/if}
 
@@ -151,7 +142,6 @@
 {#if game.phase === 'over'}
   <div class="screen over">
     <div class="card">
-      <div class="over-tag">{COPY.over}</div>
       <div class="over-score">{game.pendingScore.toLocaleString('en-US')}</div>
       <div class="over-sub">{game.madeBoard ? 'you made the board —' : 'name your run —'} type your name</div>
 
@@ -180,11 +170,11 @@
 <!-- ── always-visible touch controls (the trick chips) ─────────────────── -->
 {#if game.phase === 'playing'}
   <footer class="dock">
-    <div class="hint" aria-hidden="true">
-      <span class="hint-arrow">▾</span>
+    <button class="hint" onclick={summonKeyboard} aria-label="Show the keyboard to type a trick">
+      <span class="hint-arrow" aria-hidden="true">▾</span>
       <span class="hint-text">type or tap a move</span>
-      <span class="hint-arrow">▾</span>
-    </div>
+      <span class="hint-arrow" aria-hidden="true">▾</span>
+    </button>
     <div class="chips">
       {#each HERO_TRICKS as trick (trick.name)}
         <button
@@ -212,7 +202,8 @@
   autocorrect="off"
   spellcheck="false"
   inputmode="text"
-  aria-hidden="true"
+  tabindex="-1"
+  aria-label="type a trick"
   name="rsk-trick"
   data-lpignore="true"
   data-1p-ignore="true"

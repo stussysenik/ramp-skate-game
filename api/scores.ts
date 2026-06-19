@@ -5,11 +5,15 @@
  *   GET  /api/scores              → the global top-N runs, highest first
  *   POST /api/scores {name,score} → submit a run, returns the fresh top-N
  *
- * Storage is a single Redis sorted set (`rsk:lb:v1`) on Upstash — ZADD is
- * atomic, so thousands of concurrent submits never corrupt the board, and
- * ZRANGE…REV gives the top-N in one cheap call. The display name is encoded
- * into each member alongside a nonce, so two players named "max" both keep
- * their own entries.
+ * Storage is one Redis sorted set per mode on Upstash — ZADD is atomic, so
+ * thousands of concurrent submits never corrupt a board, and ZRANGE…REV gives
+ * the top-N in one cheap call. The display name is encoded into each member
+ * alongside a nonce, so two players named "max" both keep their own entries.
+ *
+ * Each Ramp Olympics event keeps its own board via an optional `mode` param
+ * (GET query / POST body), sanitised to `[a-z0-9-]{1,16}`. `skate` keeps the
+ * original key (`rsk:lb:v1`) so the existing live board is preserved untouched;
+ * any other mode lands under `rsk:lb:<mode>:v1`.
  *
  * Guardrails are deliberately light (this is a fun, public, viral board, not a
  * bank): clamp absurd scores, sanitise names, and a coarse per-IP rate limit.
@@ -20,7 +24,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 
-const KEY = 'rsk:lb:v1'; //          the sorted set
 const TOP_N = 20; //                 rows returned to clients
 const BOARD_CAP = 200; //            keep at most this many runs server-side
 const MAX_SCORE = 5_000_000; //      anything above is clamped (sanity ceiling)
@@ -45,6 +48,15 @@ function getRedis(): Redis | null {
     process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
   return new Redis({ url, token });
+}
+
+/** Sanitise the mode id and map it to its sorted-set key. `skate` keeps the original key. */
+function keyForMode(raw: unknown): string {
+  const mode =
+    typeof raw === 'string'
+      ? raw.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 16)
+      : '';
+  return !mode || mode === 'skate' ? 'rsk:lb:v1' : `rsk:lb:${mode}:v1`;
 }
 
 function sanitizeName(raw: unknown): string {
@@ -74,8 +86,8 @@ function parseBoard(flat: (string | number)[]): ScoreRow[] {
   return rows;
 }
 
-async function topN(redis: Redis): Promise<ScoreRow[]> {
-  const flat = (await redis.zrange(KEY, 0, TOP_N - 1, {
+async function topN(redis: Redis, key: string): Promise<ScoreRow[]> {
+  const flat = (await redis.zrange(key, 0, TOP_N - 1, {
     rev: true,
     withScores: true,
   })) as (string | number)[];
@@ -99,34 +111,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (req.method === 'GET') {
-      res.status(200).json({ board: await topN(redis) });
+      const key = keyForMode(req.query?.mode);
+      res.status(200).json({ board: await topN(redis, key) });
       return;
     }
 
     if (req.method === 'POST') {
-      // Coarse per-IP rate limit: INCR a windowed counter, expire it once.
+      // Coarse per-IP rate limit (shared across modes): INCR a windowed counter, expire it once.
       const rlKey = `rsk:rl:${clientIp(req)}`;
       const hits = await redis.incr(rlKey);
       if (hits === 1) await redis.expire(rlKey, RATE_WINDOW);
+
+      const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) ?? {};
+      // mode arrives via query (client default) or body, sanitised either way.
+      const key = keyForMode(req.query?.mode ?? body.mode);
+
       if (hits > RATE_MAX) {
-        res.status(429).json({ error: 'slow down', board: await topN(redis) });
+        res.status(429).json({ error: 'slow down', board: await topN(redis, key) });
         return;
       }
 
-      const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) ?? {};
       const name = sanitizeName(body.name);
       const score = clampScore(body.score);
       if (score === null) {
-        res.status(400).json({ error: 'invalid score', board: await topN(redis) });
+        res.status(400).json({ error: 'invalid score', board: await topN(redis, key) });
         return;
       }
 
       const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-      await redis.zadd(KEY, { score, member: `${name}${SEP}${nonce}` });
+      await redis.zadd(key, { score, member: `${name}${SEP}${nonce}` });
       // Trim to the top BOARD_CAP so the set can't grow unbounded.
-      await redis.zremrangebyrank(KEY, 0, -(BOARD_CAP + 1));
+      await redis.zremrangebyrank(key, 0, -(BOARD_CAP + 1));
 
-      res.status(200).json({ board: await topN(redis) });
+      res.status(200).json({ board: await topN(redis, key) });
       return;
     }
 

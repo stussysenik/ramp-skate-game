@@ -21,22 +21,36 @@ export const LINKS = {
   careers: 'https://jobs.ashbyhq.com/ramp/c48fddbc-6063-4cae-8bfc-cf17642f11ae',
 };
 
-/** The maker's mark. Stylised with the umlaut. */
-export const CREDIT = 'stüssy senik';
+/** The maker's mark — the identity behind the audition. One mark, one place. */
+export const CREDIT = '@2026 STUSSY SENIK';
 
 export const COPY = {
   /** Small uppercase tag above the hook. */
-  title: 'Ramp · Skate',
+  // title: 'Ramp · Skate',
   /** Start screen — the hook line (skate cue + Ramp cue in three words). */
-  start: 'get on ramp',
+  start: 'get on ramp.com',
   /** The mechanic beneath the hook. */
   cue: 'press enter',
   // how: 'a trick rides the trail at every lip — type it before you land',
   /** The earned wink: a riff on Ramp's "Time is money. Save both." */
-  tagline: 'time is money. land both.',
+  tagline: 'time is money, land both with ramp.',
   /** Run-over screen. */
   over: 'run over',
-  again: 'drop back in',
+  again: 'try again',
   /** Tiny footer credit line. */
-  by: `a creative-producer audition by ${CREDIT}`,
+  by: `a creative producer audition by ${CREDIT}`,
+};
+
+/** The Olympics picker — the shell that hosts every mode. */
+export const OLYMPICS = {
+  /** Small uppercase tag above the title. */
+  tag: 'Ramp · Olympics',
+  /** The picker hero line. */
+  title: 'pick your event',
+  /** One line of context beneath. */
+  sub: 'summer game Olympics at ramp',
+  /** Locked-tile label for events still in the build. */
+  soon: 'soon',
+  /** Persistent affordance back to the picker. */
+  back: 'olympics',
 };

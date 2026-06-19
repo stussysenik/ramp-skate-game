@@ -72,17 +72,21 @@ The matcher, the HUD, and the 3D animation all read that one table.
 > covers every network condition without shipping a runtime to thousands of
 > laptops.
 
-#### Activating it (one-time, ~2 min)
+#### It's live — and how it's wired
 
-The board works locally against `localStorage` with zero setup. To make it
-**shared**, provision Upstash on Vercel:
+The shared board is **live in production** on Upstash Redis (KV). The function
+reads `KV_REST_API_URL` + `KV_REST_API_TOKEN` (it also accepts
+`UPSTASH_REDIS_REST_URL` / `_TOKEN`); with no creds it returns `503` and the
+client quietly falls back to the local `localStorage` board, so the game never
+breaks. To provision from scratch (or in a fork):
 
-1. Vercel dashboard → your project → **Storage / Marketplace → Upstash (Redis)**
-   → connect to the project.
-2. It auto-injects `KV_REST_API_URL` + `KV_REST_API_TOKEN` (the function also
-   accepts `UPSTASH_REDIS_REST_URL` / `_TOKEN`).
-3. Redeploy. `GET /api/scores` now returns the global board; until then the
-   function returns `503` and the client quietly uses the local cache.
+```bash
+vercel integration add upstash/upstash-kv --environment production --environment preview
+vercel deploy --prod          # env vars only apply to a fresh deployment
+```
+
+Or via the dashboard: **Storage / Marketplace → Upstash for Redis → connect**.
+Either path auto-injects the `KV_REST_API_*` vars the function expects.
 
 ### Tech stack — and why
 
@@ -127,12 +131,13 @@ npm run preview  # serve the production build locally
 ## Deployment
 
 Static SPA + serverless `/api`, both on **Vercel** (config in
-[`vercel.json`](vercel.json)). The leaderboard activates once Upstash is
-provisioned (see above).
+[`vercel.json`](vercel.json)) — the leaderboard is live (Upstash provisioned, see
+above). **Production ships via the Vercel CLI, not git:** pushing to `main` runs
+CI + semantic-release but does *not* deploy. Cut a release explicitly:
 
 ```bash
 vercel          # preview deployment
-vercel --prod   # production deployment
+vercel --prod   # production deployment (live at ramp-skate-game.vercel.app)
 ```
 
 ## Releases

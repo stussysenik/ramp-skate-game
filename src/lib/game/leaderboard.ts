@@ -38,7 +38,20 @@ function isValidBoard(b: unknown): b is Score[] {
   );
 }
 
-async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] | null> {
+/**
+ * Per-mode board key. Every event keeps its own board; `skate` keeps the
+ * original URL (and server key) so the live board is preserved untouched.
+ */
+function urlFor(mode: string): string {
+  return mode === 'skate' ? API : `${API}?mode=${encodeURIComponent(mode)}`;
+}
+
+async function request(
+  method: 'GET' | 'POST',
+  mode: string,
+  body?: unknown,
+): Promise<Score[] | null> {
+  const url = urlFor(mode);
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -48,7 +61,7 @@ async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] 
         init.headers = { 'content-type': 'application/json' };
         init.body = JSON.stringify(body);
       }
-      const res = await fetch(API, init);
+      const res = await fetch(url, init);
       clearTimeout(timer);
 
       // 503 = not provisioned yet, 404 = local dev: both are "no remote", give up quietly.
@@ -84,12 +97,12 @@ async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] 
   return null;
 }
 
-/** Fetch the global top-N. Returns `null` if the remote is unreachable/disabled. */
-export function fetchBoard(): Promise<Score[] | null> {
-  return request('GET');
+/** Fetch a mode's global top-N. Returns `null` if the remote is unreachable/disabled. */
+export function fetchBoard(mode = 'skate'): Promise<Score[] | null> {
+  return request('GET', mode);
 }
 
-/** Submit a run; resolves with the fresh global top-N, or `null` on failure. */
-export function submitScore(name: string, score: number): Promise<Score[] | null> {
-  return request('POST', { name, score });
+/** Submit a run to a mode's board; resolves with the fresh global top-N, or `null` on failure. */
+export function submitScore(name: string, score: number, mode = 'skate'): Promise<Score[] | null> {
+  return request('POST', mode, { name, score });
 }
