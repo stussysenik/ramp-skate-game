@@ -208,6 +208,9 @@ html, body {
 }
 .flash-pts { font-weight: var(--fw); font-size: clamp(16px, 4vw, 26px); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .flash-x { color: var(--pink); }
+/* compact per-return flash (rally points) — quieter than an ace/smash sticker */
+.flash.mini { top: 44%; animation-duration: 0.7s; }
+.flash.mini .flash-pts { font-size: clamp(20px, 5vw, 34px); color: var(--c); -webkit-text-stroke: 2px var(--ink); }
 @keyframes sticker {
   0% { opacity: 0; transform: translate(-50%, -46%) rotate(-4deg) scale(0.6); }
   14% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1.08); }

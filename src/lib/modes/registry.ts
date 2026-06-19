@@ -21,6 +21,8 @@ import BilliardsScene from '../scene/BilliardsScene.svelte';
 import BilliardsHud from '../ui/BilliardsHud.svelte';
 import SoccerScene from '../scene/SoccerScene.svelte';
 import SoccerHud from '../ui/SoccerHud.svelte';
+import PingPongScene from '../scene/PingPongScene.svelte';
+import PingPongHud from '../ui/PingPongHud.svelte';
 
 export interface GameMode {
   /** Stable id; also the leaderboard namespace (`[a-z0-9-]{1,16}`). */
@@ -76,6 +78,15 @@ export const MODES: GameMode[] = [
     Scene: SoccerScene,
     Hud: SoccerHud,
   },
+  {
+    id: 'pingpong',
+    label: 'Ping Pong',
+    blurb: 'trade the rally, catch every point',
+    product: 'ramp expense',
+    accent: 'var(--pink)',
+    Scene: PingPongScene,
+    Hud: PingPongHud,
+  },
 ];
 
 /**
@@ -90,6 +101,4 @@ export interface UpcomingMode {
   accent: string;
 }
 
-export const UPCOMING: UpcomingMode[] = [
-  { label: 'Ping Pong', blurb: 'trade the rally, catch every point', product: 'ramp expense', accent: 'var(--pink)' },
-];
+export const UPCOMING: UpcomingMode[] = [];
