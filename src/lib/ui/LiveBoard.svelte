@@ -72,11 +72,10 @@
 <style>
   .liveboard {
     position: fixed;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
+    right: 14px;
+    top: 92px; /* tucked under the score stats, in the clear sky band — never over the court dressing */
     z-index: 20;
-    width: 156px;
+    width: 150px;
     padding: 10px 10px 8px;
     border-radius: 14px;
     border: 2px solid rgba(20, 19, 26, 0.85);

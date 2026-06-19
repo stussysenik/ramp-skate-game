@@ -23,6 +23,7 @@
   import { COPY, CREDIT, LINKS, RIVALS } from './marketing';
   import RampLogo from './RampLogo.svelte';
   import LiveBoard from './LiveBoard.svelte';
+  import { arcade } from '../shell/arcade.svelte';
 
   // Score counts up smoothly instead of snapping — small, satisfying detail.
   const shownScore = tweened(0, { duration: 450, easing: cubicOut });
@@ -161,10 +162,16 @@
         {/each}
       </div>
 
-      <button class="cue small" onclick={() => game.commit()}>
-        <span class="cue-key">{COPY.again}</span>
-        <span class="cue-sub">{COPY.cue}</span>
-      </button>
+      <div class="cue-row">
+        <button class="cue small" onclick={() => game.commit()}>
+          <span class="cue-key">play again</span>
+          <span class="cue-sub">{COPY.cue}</span>
+        </button>
+        <button class="cue small ghost" onclick={() => { game.commit(); arcade.home(); }}>
+          <span class="cue-key">try another game</span>
+          <span class="cue-sub">back to the arcade</span>
+        </button>
+      </div>
     </div>
   </div>
 {/if}

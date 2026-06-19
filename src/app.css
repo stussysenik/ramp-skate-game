@@ -229,6 +229,10 @@ html, body {
 }
 .cue:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
 .cue.small { padding: 10px 22px; animation: none; }
+/* secondary action ("try another game"): quieter, no fill, smaller key */
+.cue.ghost { background: transparent; box-shadow: 2px 2px 0 var(--ink); margin-top: 8px; }
+.cue.ghost .cue-key { font-size: clamp(15px, 4vw, 19px); }
+.cue-row { display: flex; flex-direction: column; align-items: center; gap: 0; }
 .cue-key { font-weight: var(--fw); font-size: clamp(20px, 6vw, 30px); letter-spacing: -0.01em; }
 .cue-sub { font-weight: var(--fw-bold); font-size: 11px; letter-spacing: var(--track-wide); text-transform: uppercase; opacity: 0.62; }
 @keyframes pulse {

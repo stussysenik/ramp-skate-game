@@ -151,6 +151,43 @@ export function makeCardTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * A courtside product banner — the in-world advertising that gives the arena a
+ * Ramp personality and carries the pitch. `product` is the headline (e.g. BILL
+ * PAY); `tagline` is the wink beneath it (e.g. "nothing but net"). On an ink
+ * panel with the wordmark, it reads loud against the bright sky.
+ */
+export function makeProductBillboard(product: string, tagline = '', accent = LIME): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 384;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = INK;
+  roundRect(ctx, 0, 0, c.width, c.height, 48);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = accent;
+  roundRect(ctx, 22, 22, c.width - 44, c.height - 44, 34);
+  ctx.stroke();
+
+  drawRampMark(ctx, 96, 70, 120, accent);
+  ctx.fillStyle = accent;
+  ctx.font = '900 150px Arial, Helvetica, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ramp', 240, 122);
+
+  ctx.fillStyle = '#f6f6f2';
+  ctx.font = '800 108px Arial, Helvetica, sans-serif';
+  ctx.fillText(product.toUpperCase(), 96, 250);
+
+  if (tagline) {
+    ctx.fillStyle = accent;
+    ctx.font = '700 52px Arial, Helvetica, sans-serif';
+    ctx.fillText(tagline, 98, 330);
+  }
+  return finalize(c);
+}
+
+/**
  * Orange leather basketball skin: a soft top-lit gradient + the classic seam
  * pattern (equator, meridians, two curved side panels). Wrapped on a sphere it
  * tumbles like a real ball — the look the 3D hoops revive is built around.

@@ -10,6 +10,7 @@
   import { hoops } from './store.svelte';
   import { CREDIT, LINKS, RIVALS } from '../ui/marketing';
   import LiveBoard from '../ui/LiveBoard.svelte';
+  import { arcade } from '../shell/arcade.svelte';
 
   const shownScore = tweened(0, { duration: 350, easing: cubicOut });
   $effect(() => { shownScore.set(hoops.score); });
@@ -109,10 +110,16 @@
           <div class="row" class:live={e.live}><span class="rank">{i + 1}</span><span class="who">{e.name}</span><span class="pts">{e.score.toLocaleString('en-US')}</span></div>
         {/each}
       </div>
-      <button class="cue small" onclick={() => hoops.commit()}>
-        <span class="cue-key">shoot again</span>
-        <span class="cue-sub">press enter</span>
-      </button>
+      <div class="cue-row">
+        <button class="cue small" onclick={() => hoops.commit()}>
+          <span class="cue-key">play again</span>
+          <span class="cue-sub">flick up or press enter</span>
+        </button>
+        <button class="cue small ghost" onclick={() => { hoops.commit(); arcade.home(); }}>
+          <span class="cue-key">try another game</span>
+          <span class="cue-sub">back to the arcade</span>
+        </button>
+      </div>
     </div>
   </div>
 {/if}

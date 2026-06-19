@@ -20,10 +20,12 @@
   import { hoops, BALL_R, RIM_Y, RIM_R } from './store.svelte';
   import { RIG, damp, frameDt } from '../scene/rig';
   import PosterStage from '../scene/PosterStage.svelte';
-  import { makeBillboardTexture, makeBasketballTexture } from '../scene/logoTexture';
+  import { makeBillboardTexture, makeBasketballTexture, makeProductBillboard } from '../scene/logoTexture';
 
-  const boardTex = makeBillboardTexture(); //   ramp wordmark on the backboard
-  const ballTex = makeBasketballTexture(); //   orange leather + seams
+  const boardTex = makeBillboardTexture(); //                     ramp wordmark on the backboard
+  const ballTex = makeBasketballTexture(); //                     orange leather + seams
+  const adTex = makeProductBillboard('bill pay', 'nothing but net'); // the product wink
+  const floorTex = makeBillboardTexture(); //                     center-court wordmark
 
   const ORANGE = '#f58426'; // Knicks orange — rim + court lines
   const BLUE = '#1d6fb8'; //   royal blue — court accent
@@ -151,3 +153,16 @@
     </T.Mesh>
   </T.Group>
 </T.Group>
+
+<!-- ── arena advertising: Ramp personality, each board in its OWN clear space —
+     nothing sits behind the rim/clock and nothing sits under the ball ─────── -->
+<!-- courtside side boards: the Bill Pay wink, out at the wings (where the HUD
+     and the play never reach), angled in for arena depth -->
+<T.Mesh position={[-13, 1.9, -7]} rotation={[0, 0.6, 0]}>
+  <T.PlaneGeometry args={[9, 2.9]} />
+  <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} />
+</T.Mesh>
+<T.Mesh position={[13, 1.9, -7]} rotation={[0, -0.6, 0]}>
+  <T.PlaneGeometry args={[9, 2.9]} />
+  <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} />
+</T.Mesh>
