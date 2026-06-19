@@ -399,6 +399,7 @@ html, body {
 .gcard-art img { width: 64%; max-height: 78%; object-fit: contain; }
 .gcard-title { font-weight: var(--fw); font-size: clamp(20px, 4.5vw, 30px); letter-spacing: -0.01em; }
 .gcard-tag { font-size: clamp(11px, 2.2vw, 13px); font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; color: var(--ink-soft); margin-top: -4px; }
+.gcard-top { margin-top: 6px; font-size: 12px; font-weight: var(--fw-bold); letter-spacing: var(--track); color: var(--ink); opacity: 0.62; font-variant-numeric: tabular-nums; }
 .gcard-go {
   align-self: flex-start; font-weight: var(--fw); font-size: 14px;
   padding: 8px 16px; border-radius: var(--pill); border: 2.5px solid var(--ink);

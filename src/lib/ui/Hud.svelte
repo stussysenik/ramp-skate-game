@@ -20,8 +20,9 @@
   import { cubicOut } from 'svelte/easing';
   import { game } from '../game/store.svelte';
   import { HERO_TRICKS } from '../game/tricks';
-  import { COPY, CREDIT, LINKS } from './marketing';
+  import { COPY, CREDIT, LINKS, RIVALS } from './marketing';
   import RampLogo from './RampLogo.svelte';
+  import LiveBoard from './LiveBoard.svelte';
 
   // Score counts up smoothly instead of snapping — small, satisfying detail.
   const shownScore = tweened(0, { duration: 450, easing: cubicOut });
@@ -190,6 +191,9 @@
       {/each}
     </div>
   </footer>
+
+  <!-- always-on standings: who you're chasing, your live rank spliced in -->
+  <LiveBoard board={game.board} pace={RIVALS.skate} liveScore={game.score} live accent="#d6fb51" />
 {/if}
 
 <!-- quiet corner mark: Ramp is the vibe, not the pitch -->

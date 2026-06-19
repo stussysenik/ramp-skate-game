@@ -24,6 +24,27 @@ export const LINKS = {
 /** The maker's mark. Stylised with the umlaut. */
 export const CREDIT = 'stüssy senik';
 
+/**
+ * Display-only pace-setters — literally "the desk next to you". They keep the
+ * live standings populated so you always have someone to chase, and they're
+ * on-theme (Ramp's org chart, not fake people). They are NEVER written to the
+ * real leaderboard — actual ranks come from real runs and outrank these.
+ */
+export const RIVALS: Record<'skate' | 'hoops', { name: string; score: number }[]> = {
+  skate: [
+    { name: 'treasury', score: 1280 },
+    { name: 'the intern', score: 940 },
+    { name: 'controller', score: 760 },
+    { name: 'sales floor', score: 520 },
+  ],
+  hoops: [
+    { name: 'treasury', score: 38 },
+    { name: 'the intern', score: 27 },
+    { name: 'controller', score: 21 },
+    { name: 'sales floor', score: 14 },
+  ],
+};
+
 export const COPY = {
   /** Small uppercase tag above the hook. */
   title: 'Ramp · Skate',

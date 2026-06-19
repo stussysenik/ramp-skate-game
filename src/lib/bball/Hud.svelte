@@ -8,7 +8,8 @@
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { hoops } from './store.svelte';
-  import { CREDIT, LINKS } from '../ui/marketing';
+  import { CREDIT, LINKS, RIVALS } from '../ui/marketing';
+  import LiveBoard from '../ui/LiveBoard.svelte';
 
   const shownScore = tweened(0, { duration: 350, easing: cubicOut });
   $effect(() => { shownScore.set(hoops.score); });
@@ -67,6 +68,9 @@
       <span class="hint-arrow">▴</span>
     </div>
   </footer>
+
+  <!-- always-on standings: who you're chasing, your live rank spliced in -->
+  <LiveBoard board={hoops.board} pace={RIVALS.hoops} liveScore={hoops.score} live accent="#f58426" />
 {/if}
 
 {#if hoops.phase === 'ready'}
