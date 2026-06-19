@@ -121,10 +121,9 @@ class HoopsState {
   shake = $state(0); //   decaying impulse for the camera kick on a make/clank
   makeCam = 0; //         0..1 restrained make-cam punch, decays fast (read by the scene)
 
-  // ── aim preview (the shot made visible while you drag) ──────────
+  // ── swing preview (your OWN flick's arc, while you drag) ────────
   aiming = $state(false);
-  guide = $state<Vec3[]>([]); //   perfect parabola into the current hoop (teaches lead)
-  preview = $state<Vec3[]>([]); // live arc for your current drag
+  preview = $state<Vec3[]>([]); // live arc for your current drag — no aim computer
 
   // ── leaderboard + name entry ────────────────────────────────────
   board = $state<Score[]>(loadBoard());
@@ -201,16 +200,19 @@ class HoopsState {
     return Math.sqrt((GRAVITY * dz * dz) / (2 * (dz * TAN - RISE)));
   }
 
-  /** Solve a launch velocity for a flick, or null if it's too soft to be a shot. */
+  /**
+   * Turn a flick into a launch velocity — the swipe IS the shot. The vertical
+   * reach of your flick sets the POWER (how far the parabola throws toward the
+   * ramp) and the sideways lean STEERS it; there's no aim computer, just your
+   * swing. Power has real bite so a plausible-good flick scores and a weak or
+   * wild one sails short/long — you lose 100% of the shots you don't make — but
+   * it stays anchored near the makeable speed so the run never feels unfair.
+   */
   private launchVel(dx: number, dy: number): Vec3 | null {
     const up = Math.max(0, -dy);
     if (up < 16) return null; //  a tap or downward swipe isn't a shot
-    // Messenger-forgiving power: the flick magnitude only NUDGES around the
-    // solved-perfect speed (gain < 1 compresses), so most honest flicks land
-    // near-centre and the skill lives in aim + leading the drift, not in
-    // gauging exact strength. The live preview still shows any over/undershoot.
-    const ratio = up / IDEAL_PX; // 1.0 = the textbook flick
-    const power = Math.min(1.2, Math.max(0.8, 1 + (ratio - 1) * 0.5));
+    const ratio = up / IDEAL_PX; // 1.0 = the textbook flick toward the rack
+    const power = Math.min(1.3, Math.max(0.74, 1 + (ratio - 1) * 0.7)); // bite, not precision
     const vh = this.idealVh() * power;
     return { x: (dx / 200) * 6, y: vh * TAN, z: -vh };
   }
@@ -229,14 +231,6 @@ class HoopsState {
       if (y < 0.2 || z < this.hoopZ - 1.2) break;
     }
     return pts;
-  }
-
-  /** The perfect parabola into the current hoop (recomputed as it drifts). */
-  private computeGuide() {
-    const vh = this.idealVh();
-    const dz = START.z - this.hoopZ;
-    const vx = (this.hoopX - START.x) / (dz / vh); //  lateral speed to land on centre
-    this.guide = this.sampleArc({ x: vx, y: vh * TAN, z: -vh }, 18);
   }
 
   // ── aim lifecycle (pointer down → move → up, from the cartridge) ─
@@ -268,7 +262,6 @@ class HoopsState {
     this.ballState = 'flying';
     this.touchedRim = false;
     this.attempts += 1;
-    this.guide = []; //  hide the guide while the ball is in the air
   }
 
   // ── per-frame physics + difficulty + clock ──────────────────────
@@ -286,7 +279,6 @@ class HoopsState {
       const spd = 0.7 + this.skill * 1.7;
       this.driftPhase += dt * spd;
       this.hoopX = this.hoopBaseX + Math.sin(this.driftPhase) * amp;
-      if (this.ballState === 'held') this.computeGuide();
 
       // Shot clock ("save time": makes buy it back).
       this.timeLeft -= dt;
@@ -329,7 +321,7 @@ class HoopsState {
       // in z (power is hard to gauge by feel, and the live preview already shows
       // over/undershoot) — so a well-aimed flick with roughly-right power drops.
       const ex = (this.ball.x - this.hoopX) / RIM_R;
-      const ez = (this.ball.z - this.hoopZ) / (RIM_R * 2.0);
+      const ez = (this.ball.z - this.hoopZ) / (RIM_R * 2.4);
       const norm = Math.hypot(ex, ez); // 0 = dead centre, 1 = on the rim
       if (norm <= 1) {
         this.resolveMake(norm);
@@ -392,7 +384,6 @@ class HoopsState {
     this.vel = { x: 0, y: 0, z: 0 };
     this.ballState = 'held';
     this.touchedRim = false;
-    this.computeGuide();
   }
 
   private endRun() {

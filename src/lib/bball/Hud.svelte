@@ -79,7 +79,7 @@
         <span class="cue-key">shoot</span>
         <span class="cue-sub">flick up or press enter</span>
       </button>
-      <p class="tagline">30 seconds · every bucket buys time</p>
+      <p class="tagline">you lose 100% of the shots you don't take</p>
       {#if hoops.board.length}
         <div class="board">
           <div class="board-h">best runs</div>

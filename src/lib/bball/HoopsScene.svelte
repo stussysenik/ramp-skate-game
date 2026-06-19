@@ -132,15 +132,7 @@
   </T.Mesh>
 </T.Group>
 
-<!-- ── shot geometry: the perfect-arc guide + your live aim preview ───────── -->
-{#if hoops.ballState === 'held'}
-  {#each hoops.guide as p, i (i)}
-    <T.Mesh position={[p.x, p.y, p.z]}>
-      <T.SphereGeometry args={[0.09, 8, 8]} />
-      <T.MeshBasicMaterial color="#d6fb51" transparent opacity={Math.max(0.12, 0.5 - i * 0.022)} toneMapped={false} />
-    </T.Mesh>
-  {/each}
-{/if}
+<!-- ── your swing made visible: a light preview of the flick you're drawing ─ -->
 {#if hoops.aiming}
   {#each hoops.preview as p, i (i)}
     <T.Mesh position={[p.x, p.y, p.z]}>
