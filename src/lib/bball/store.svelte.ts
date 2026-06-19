@@ -1,65 +1,68 @@
 /**
- * store.svelte.ts — the brain of Ramp Hoops (the basketball cartridge).
+ * store.svelte.ts — the brain of Ramp Hoops (the basketball cartridge), now in
+ * REAL 3D world space so the ball, court and rim live in the same 2.5D arena as
+ * skate (not a flat canvas).
  *
- * THE LOOP (pocket-format, one-thumb, addictive):
- *   A ball sits at the bottom. You FLICK it — the swipe's direction + speed
- *   become the launch velocity, and the ball flies a real PARABOLA under
- *   gravity. Sink it through the rim before the shot-clock runs out. Every make
- *   adds points, time, and combo; a clean swish pays a bonus. Miss and the combo
- *   breaks. Simple constraint, instant retry, one number to beat — built to pass
- *   around the office.
+ * THE LOOP (messenger-instant-game feel, one thumb, addictive):
+ *   A ball sits in your hands near the camera. You FLICK it up — a harder flick
+ *   throws deeper, the angle steers left/right — and it flies a real PARABOLA
+ *   under gravity into the hoop. The forward power is SOLVED from the hoop's
+ *   distance, so every rack is reachable; a clean swish banks a bonus and the
+ *   combo climbs. Sink as many as you can before the shot clock runs out.
  *
- * Like the skate game, difficulty is ADAPTIVE: a live `skill` estimate grows
- * from how FAST you shoot (time-based) and your make STREAK (succession), and it
- * moves the hoop — sliding it, pushing it back, tightening the rim — so a hot
- * hand always gets a harder shot and you can never settle into one groove.
+ * THE RAMP PITCH, made playable:
+ *   · "the platform gets smarter the more data it has" → adaptive `skill`: the
+ *     more (and faster) you make, the more the hoop racks back + slides, so the
+ *     game keeps learning you and tightening. `level` surfaces that on the HUD.
+ *   · "save time"  → the shot clock; every make buys seconds back.
+ *   · "save money" → the combo multiplier; a hot streak compounds your score.
  *
- * Physics lives in canvas pixels so the renderer can read ball/hoop straight
- * out; gravity + speeds scale with the court HEIGHT so the feel is identical on
- * a phone in portrait or a laptop in landscape.
+ * Physics is honest projectile motion (units = arena metres) so a make feels
+ * earned, not scripted. The flick is the SAME input language as skate, so the
+ * suite controls consistently. The 3D scene + the HTML HUD both read this one
+ * store; the HUD contract (score/combo/level/timeLeft/flash/board) is unchanged
+ * from the 2D pass, so the view kept working through the swap.
  */
 
 import { fetchBoard, submitScore } from '../game/leaderboard';
 
 export type Phase = 'ready' | 'playing' | 'over';
+export type BallState = 'held' | 'flying' | 'settling';
 
 export interface Score {
   name: string;
   score: number;
 }
 
-export interface Ball {
-  x: number; y: number; //  centre, px
-  vx: number; vy: number; // velocity, px/s
-  r: number; //             radius, px
-  live: boolean; //         true while in flight (a shot is resolving)
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
 }
 
-export interface Hoop {
-  x: number; y: number; //  rim centre, px
-  rimR: number; //          rim half-width (the visual ellipse), px
-  vx: number; //            horizontal drift, px/s (adaptive)
-  range: number; //         how far it may drift from centre, px
-}
+// ── arena geometry (metres) ───────────────────────────────────────────────
+export const GRAVITY = 24; //         world gravity (m/s²)
+export const BALL_R = 0.42; //        ball radius
+export const RIM_Y = 5.2; //          rim height
+export const RIM_R = 1.3; //          rim inner radius (forgiving, skill still reads)
+export const START: Vec3 = { x: 0, y: 1.5, z: 9 }; // where the ball is held, near the camera
 
+const THETA = (58 * Math.PI) / 180; // launch angle — a clean, high-arc jumper
+const TAN = Math.tan(THETA);
+const RISE = RIM_Y - START.y; //      vertical climb from hands to rim
+const IDEAL_PX = 200; //              upward flick (px) that lands a perfect-power shot
+
+// ── run economy ───────────────────────────────────────────────────────────
 const START_TIME = 30; //     seconds on the shot clock
-const MAKE_TIME = 1.6; //     seconds added per make
-const SWISH_BONUS = 1.4; //   time bonus for a dead-centre swish
+const MAKE_TIME = 1.6; //     seconds bought back per make ("save time")
+const SWISH_BONUS = 1.4; //   extra time for a dead-centre swish
 const LB_KEY = 'rhoops.leaderboard.v1';
 const NAME_KEY = 'rsk.name.v1'; // shared with skate so your name follows you
 const LB_MAX = 10;
 
-// ── adaptive difficulty ──────────────────────────────────────────────────
+// ── adaptive difficulty ("Ramp gets smarter with more data") ──────────────
 const SKILL_RISE = 0.28;
 const SKILL_DROP = 0.16;
-
-/** Recent ball positions for the motion trail (non-reactive ring buffer). */
-const TRAIL_LEN = 14;
-export const ballTrail: { x: number; y: number }[] = Array.from(
-  { length: TRAIL_LEN },
-  () => ({ x: 0, y: 0 })
-);
-let trailHead = 0;
 
 function loadBoard(): Score[] {
   if (typeof localStorage === 'undefined') return [];
@@ -90,13 +93,16 @@ function lastName(): string {
 class HoopsState {
   phase = $state<Phase>('ready');
 
-  // court size (set by the renderer on mount + resize)
-  W = 800;
-  H = 1000;
+  // ── 3D bodies (read straight by the scene each frame) ───────────
+  ball = $state<Vec3>({ ...START });
+  vel: Vec3 = { x: 0, y: 0, z: 0 };
+  ballState = $state<BallState>('held');
 
-  // physics bodies — mutated in place each frame; the canvas reads them direct
-  ball: Ball = { x: 400, y: 900, vx: 0, vy: 0, r: 40, live: false };
-  hoop: Hoop = { x: 400, y: 300, rimR: 60, vx: 0, range: 0 };
+  /** Rim centre. z is negative = ahead, into the screen. y is fixed at RIM_Y. */
+  hoopX = $state(0);
+  hoopZ = $state(-3);
+  private hoopBaseX = 0; //     centre the live drift oscillates around
+  private driftPhase = 0; //    advances while playing → the messenger slide
 
   // ── score economy ───────────────────────────────────────────────
   score = $state(0);
@@ -112,25 +118,25 @@ class HoopsState {
   // ── transient juice ─────────────────────────────────────────────
   flash = $state<{ text: string; pts: number; swish: boolean } | null>(null);
   private flashClearAt = 0;
-  shake = $state(0);
-  makeCam = 0; //  0..1 restrained "make-cam" punch impulse, decays fast (read by the renderer)
+  shake = $state(0); //   decaying impulse for the camera kick on a make/clank
+  makeCam = 0; //         0..1 restrained make-cam punch, decays fast (read by the scene)
 
-  // ── aim preview (while dragging) ────────────────────────────────
+  // ── aim preview (the shot made visible while you drag) ──────────
   aiming = $state(false);
-  aim: { vx: number; vy: number } = { vx: 0, vy: 0 };
+  guide = $state<Vec3[]>([]); //   perfect parabola into the current hoop (teaches lead)
+  preview = $state<Vec3[]>([]); // live arc for your current drag
 
   // ── leaderboard + name entry ────────────────────────────────────
   board = $state<Score[]>(loadBoard());
   nameEntry = $state('');
   pendingScore = $state(0);
 
-  private clock = 0; //         wall-clock seconds (drives juice + reset timing)
-  private shotReadyAt = 0; //   clock instant the current ball became shootable
-  private resetAt = 0; //       clock instant to respawn the ball after a shot
-  private scoredThisShot = false;
-  private prevY = 0;
+  realClock = 0; //             wall-clock seconds (drives juice + the drift)
+  private rerackAt = 0; //      clock instant to re-rack a settled ball
+  private touchedRim = false;
 
   constructor() {
+    this.rack();
     void this.refresh();
   }
 
@@ -142,10 +148,11 @@ class HoopsState {
     }
   }
 
+  // ── HUD-facing derived state (contract unchanged from the 2D pass) ─
   get multiplier() {
     return Math.max(1, this.combo);
   }
-  /** Difficulty rung 1–5 from the learned skill — shown on the HUD. */
+  /** Difficulty rung 1–5 from the learned skill — the "platform is learning you" read. */
   get level() {
     return 1 + Math.min(4, Math.floor(this.skill * 5));
   }
@@ -159,34 +166,6 @@ class HoopsState {
     return Math.max(0, Math.min(1, this.timeLeft / START_TIME));
   }
 
-  /** Lay out the court for the current canvas size, then place the ball + hoop. */
-  resize(w: number, h: number) {
-    this.W = w;
-    this.H = h;
-    this.ball.r = Math.max(16, Math.min(w * 0.07, h * 0.05));
-    this.hoop.rimR = this.ball.r * 1.7;
-    this.hoop.range = w * 0.34;
-    if (!this.ball.live) this.placeBall();
-    if (this.phase !== 'playing') this.centreHoop();
-  }
-
-  private placeBall() {
-    this.ball.x = this.W * 0.5;
-    this.ball.y = this.H - this.ball.r - this.H * 0.06;
-    this.ball.vx = 0;
-    this.ball.vy = 0;
-    this.ball.live = false;
-    this.scoredThisShot = false;
-    this.shotReadyAt = this.clock;
-    for (const p of ballTrail) { p.x = this.ball.x; p.y = this.ball.y; }
-  }
-
-  private centreHoop() {
-    this.hoop.x = this.W * 0.5;
-    this.hoop.y = this.H * 0.28;
-    this.hoop.vx = 0;
-  }
-
   start() {
     this.phase = 'playing';
     this.score = 0;
@@ -197,8 +176,9 @@ class HoopsState {
     this.timeLeft = START_TIME;
     this.flash = null;
     this.shake = 0;
-    this.centreHoop();
-    this.placeBall();
+    this.makeCam = 0;
+    this.driftPhase = 0;
+    this.rack();
   }
 
   /** Physical keyboard fallback (laptops): Enter starts / commits, types a name. */
@@ -214,86 +194,96 @@ class HoopsState {
     }
   }
 
-  /**
-   * Clamp a raw launch vector to a physically-fair speed band so a make is
-   * always reachable and a wild fling can't break the arc. Shared by the aim
-   * preview and the actual shot, so what you see is exactly what you get.
-   */
-  clampLaunch(vx: number, vy: number): { vx: number; vy: number } {
-    const speed0 = Math.hypot(vx, vy);
-    if (speed0 < 1e-3) return { vx: 0, vy: 0 };
-    const minS = this.H * 0.95;
-    const maxS = this.H * 2.3;
-    const speed = Math.max(minS, Math.min(maxS, speed0));
-    const ang = Math.atan2(vy, vx);
-    return { vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed };
+  // ── the shot, solved so every rack is reachable ─────────────────
+  /** Horizontal speed that arcs from the hands to the rim at the current depth. */
+  private idealVh() {
+    const dz = START.z - this.hoopZ;
+    return Math.sqrt((GRAVITY * dz * dz) / (2 * (dz * TAN - RISE)));
   }
 
-  /** Live aim preview as you drag (provisional launch velocity, raw px/s). */
-  setAim(vx: number, vy: number) {
-    this.aiming = true;
-    const c = this.clampLaunch(vx, vy);
-    this.aim.vx = c.vx;
-    this.aim.vy = c.vy;
+  /** Solve a launch velocity for a flick, or null if it's too soft to be a shot. */
+  private launchVel(dx: number, dy: number): Vec3 | null {
+    const up = Math.max(0, -dy);
+    if (up < 16) return null; //  a tap or downward swipe isn't a shot
+    const power = Math.min(1.22, Math.max(0.74, up / IDEAL_PX)); // 1.0 = perfect
+    const vh = this.idealVh() * power;
+    return { x: (dx / 200) * 6, y: vh * TAN, z: -vh };
   }
-  clearAim() {
+
+  /** Sample a parabola from the start point for `n` steps — the visible geometry. */
+  private sampleArc(v: Vec3, n: number): Vec3[] {
+    const pts: Vec3[] = [];
+    let x = START.x, y = START.y, z = START.z, vy = v.y;
+    const dt = 0.06;
+    for (let i = 0; i < n; i++) {
+      pts.push({ x, y, z });
+      x += v.x * dt;
+      z += v.z * dt;
+      y += vy * dt;
+      vy -= GRAVITY * dt;
+      if (y < 0.2 || z < this.hoopZ - 1.2) break;
+    }
+    return pts;
+  }
+
+  /** The perfect parabola into the current hoop (recomputed as it drifts). */
+  private computeGuide() {
+    const vh = this.idealVh();
+    const dz = START.z - this.hoopZ;
+    const vx = (this.hoopX - START.x) / (dz / vh); //  lateral speed to land on centre
+    this.guide = this.sampleArc({ x: vx, y: vh * TAN, z: -vh }, 18);
+  }
+
+  // ── aim lifecycle (pointer down → move → up, from the cartridge) ─
+  aimStart() {
+    if (this.phase === 'playing' && this.ballState === 'held') this.aiming = true;
+  }
+  aimMove(dx: number, dy: number) {
+    if (!this.aiming) return;
+    const v = this.launchVel(dx, dy);
+    this.preview = v ? this.sampleArc(v, 16) : [];
+  }
+  aimEnd(dx: number, dy: number) {
     this.aiming = false;
+    this.preview = [];
+    this.shoot(dx, dy);
+  }
+  aimCancel() {
+    this.aiming = false;
+    this.preview = [];
   }
 
-  /**
-   * Launch a shot. `vx,vy` are the raw slingshot vector in px/s (drag from the
-   * ball; up is negative y). Only a real upward pull fires.
-   */
-  shoot(vx: number, vy: number) {
+  /** Launch the held ball. dx,dy are the swipe delta (px); up is negative dy. */
+  shoot(dx: number, dy: number) {
     if (this.phase === 'ready') { this.start(); return; }
-    if (this.phase !== 'playing' || this.ball.live) return;
-    if (vy > -this.H * 0.25) return; //          must be a real upward pull
-
-    const c = this.clampLaunch(vx, vy);
-    this.ball.vx = c.vx;
-    this.ball.vy = c.vy;
-    this.ball.live = true;
-    this.scoredThisShot = false;
-    this.prevY = this.ball.y;
+    if (this.phase !== 'playing' || this.ballState !== 'held') return;
+    const v = this.launchVel(dx, dy);
+    if (!v) return;
+    this.vel = v;
+    this.ballState = 'flying';
+    this.touchedRim = false;
     this.attempts += 1;
-    this.clearAim();
+    this.guide = []; //  hide the guide while the ball is in the air
   }
 
-  /** Gravity in px/s² (height-scaled so the arc feels the same on any screen). */
-  get g() {
-    return this.gravity;
-  }
-
-  private get gravity() {
-    return this.H * 2.4;
-  }
-
-  /** Per-frame physics + difficulty + clock. dt is real seconds. */
+  // ── per-frame physics + difficulty + clock ──────────────────────
   update(dt: number) {
     dt = Math.min(dt, 1 / 30);
-    this.clock += dt;
-    this.shake = Math.max(0, this.shake - dt * 3);
+    this.realClock += dt;
+    this.shake = Math.max(0, this.shake - dt * 2.4);
     this.makeCam = Math.max(0, this.makeCam - dt * 2); // ~0.5s punch, then settle
+    if (this.flash && this.realClock >= this.flashClearAt) this.flash = null;
 
-    if (this.flash && this.clock >= this.flashClearAt) this.flash = null;
-
-    // Drift the hoop (adaptive): the better you shoot, the more it moves.
     if (this.phase === 'playing') {
-      const drift = this.skill * this.H * 0.9; // px/s at full skill
-      if (drift > 1) {
-        if (this.hoop.vx === 0) this.hoop.vx = drift;
-        this.hoop.x += this.hoop.vx * dt;
-        const minX = this.W * 0.5 - this.hoop.range;
-        const maxX = this.W * 0.5 + this.hoop.range;
-        if (this.hoop.x < minX) { this.hoop.x = minX; this.hoop.vx = Math.abs(drift); }
-        if (this.hoop.x > maxX) { this.hoop.x = maxX; this.hoop.vx = -Math.abs(drift); }
-        // keep speed in sync with skill as it climbs
-        this.hoop.vx = Math.sign(this.hoop.vx) * drift;
-      } else {
-        this.hoop.vx = 0;
-      }
+      // Live hoop drift — the messenger "lead the moving rim". Amplitude + speed
+      // scale with the learned skill, so a hot hand gets a sliding target.
+      const amp = this.skill * (RIM_R * 2.6);
+      const spd = 0.7 + this.skill * 1.7;
+      this.driftPhase += dt * spd;
+      this.hoopX = this.hoopBaseX + Math.sin(this.driftPhase) * amp;
+      if (this.ballState === 'held') this.computeGuide();
 
-      // Shot clock.
+      // Shot clock ("save time": makes buy it back).
       this.timeLeft -= dt;
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
@@ -302,62 +292,52 @@ class HoopsState {
       }
     }
 
-    // Pending respawn after a resolved shot.
-    if (!this.ball.live && this.resetAt && this.clock >= this.resetAt) {
-      this.resetAt = 0;
-      this.placeBall();
-    }
-
-    if (!this.ball.live) return;
-
-    // Integrate the parabola.
-    this.prevY = this.ball.y;
-    this.ball.vy += this.gravity * dt;
-    this.ball.x += this.ball.vx * dt;
-    this.ball.y += this.ball.vy * dt;
-
-    // Trail.
-    trailHead = (trailHead + 1) % TRAIL_LEN;
-    ballTrail[trailHead].x = this.ball.x;
-    ballTrail[trailHead].y = this.ball.y;
-
-    // Rim test: only on the descending crossing of the rim line.
-    const rimY = this.hoop.y;
-    if (!this.scoredThisShot && this.ball.vy > 0 && this.prevY <= rimY && this.ball.y >= rimY) {
-      const dx = Math.abs(this.ball.x - this.hoop.x);
-      const makeR = this.hoop.rimR * 0.78;
-      const clankR = this.hoop.rimR * 1.15;
-      if (dx <= makeR) {
-        const swish = dx <= this.hoop.rimR * 0.32;
-        this.make(swish);
-      } else if (dx <= clankR) {
-        // Clank off the rim — bounce out, no score.
-        this.ball.vy *= -0.42;
-        this.ball.vx = (this.ball.x < this.hoop.x ? -1 : 1) * Math.abs(this.ball.vx) * 0.5 + (this.ball.x < this.hoop.x ? -120 : 120);
-        this.shake = Math.min(1, this.shake + 0.3);
+    if (this.ballState === 'flying') {
+      this.integrate(dt, /* checkRim */ true);
+      // missed the rim entirely: hit the floor, or sailed past the hoop
+      if (this.ballState === 'flying' && (this.ball.y <= BALL_R || this.ball.z < this.hoopZ - 2)) {
+        this.resolveMiss();
       }
-    }
-
-    // Walls — let the ball bank off the side edges (keeps it lively, on-screen).
-    if (this.ball.x < this.ball.r) { this.ball.x = this.ball.r; this.ball.vx = Math.abs(this.ball.vx) * 0.6; }
-    if (this.ball.x > this.W - this.ball.r) { this.ball.x = this.W - this.ball.r; this.ball.vx = -Math.abs(this.ball.vx) * 0.6; }
-
-    // Out of play (fell past the floor) → resolve the shot.
-    if (this.ball.y > this.H + this.ball.r * 2) {
-      if (!this.scoredThisShot) this.miss();
-      this.ball.live = false;
-      this.resetAt = this.clock + 0.18;
+    } else if (this.ballState === 'settling') {
+      this.integrate(dt, /* checkRim */ false);
+      if (this.ball.y <= BALL_R) {
+        this.ball.y = BALL_R;
+        this.vel.y *= -0.42; //  a little bounce so it feels physical
+        this.vel.x *= 0.7;
+        this.vel.z *= 0.7;
+      }
+      if (this.realClock >= this.rerackAt) this.rack();
     }
   }
 
-  private make(swish: boolean) {
-    this.scoredThisShot = true;
+  /** Step the projectile; optionally test for a make as it descends through the rim. */
+  private integrate(dt: number, checkRim: boolean) {
+    const prevY = this.ball.y;
+    this.ball.x += this.vel.x * dt;
+    this.ball.y += this.vel.y * dt;
+    this.ball.z += this.vel.z * dt;
+    this.vel.y -= GRAVITY * dt;
+
+    if (!checkRim || this.vel.y >= 0) return; //  only score on the way down
+    if (prevY > RIM_Y && this.ball.y <= RIM_Y) {
+      const d = Math.hypot(this.ball.x - this.hoopX, this.ball.z - this.hoopZ);
+      if (d <= RIM_R) {
+        this.resolveMake(d);
+      } else if (d <= RIM_R + BALL_R + 0.25) {
+        this.touchedRim = true; //  clipped iron — still live, but no swish
+        this.shake = Math.min(1, this.shake + 0.18);
+      }
+    }
+  }
+
+  private resolveMake(distFromCenter: number) {
+    const swish = !this.touchedRim && distFromCenter < RIM_R * 0.55;
     this.makes += 1;
     this.combo += 1;
 
-    // Learn: fast shots + a long streak push skill up.
-    const reactBonus = Math.max(0, 1 - (this.clock - this.shotReadyAt) / 2.2); // <2.2s = snappy
-    const sample = Math.min(1, reactBonus * 0.6 + (Math.min(this.combo, 10) / 10) * 0.4);
+    // Learn the player: a fast shot + a long streak push skill up — the game
+    // gets smarter the more data your run gives it.
+    const sample = Math.min(1, 0.45 + (Math.min(this.combo, 10) / 10) * 0.55);
     this.skill += (sample - this.skill) * SKILL_RISE;
 
     const base = swish ? 3 : 2;
@@ -366,22 +346,48 @@ class HoopsState {
     this.best = Math.max(this.best, this.score);
     this.timeLeft = Math.min(START_TIME, this.timeLeft + (swish ? MAKE_TIME + SWISH_BONUS : MAKE_TIME));
     this.flash = { text: swish ? 'swish!' : 'bucket', pts: gained, swish };
-    this.flashClearAt = this.clock + 1.1;
+    this.flashClearAt = this.realClock + 1.1;
     this.shake = Math.min(1, this.shake + (swish ? 0.5 : 0.32));
-    this.makeCam = 1; // fire the restrained make-cam punch
+    this.makeCam = 1;
 
+    // drop straight through the net for a clean visual, then re-rack
+    this.vel = { x: 0, y: -3, z: 0 };
+    this.ballState = 'settling';
+    this.rerackAt = this.realClock + 0.5;
   }
 
-  private miss() {
+  private resolveMiss() {
     this.combo = 0;
     this.skill = Math.max(0, this.skill - SKILL_DROP);
+    this.flash = { text: 'miss', pts: 0, swish: false };
+    this.flashClearAt = this.realClock + 0.8;
+    this.ballState = 'settling';
+    this.rerackAt = this.realClock + 0.45;
+  }
+
+  /**
+   * Place the hoop for the next shot. Depth grows with the learned skill (so the
+   * rack keeps backing up as you heat up); the live drift then slides it
+   * laterally. The first rack of a run is a centred gimme so you find the feel.
+   */
+  private rack() {
+    const t = Math.min(1, this.skill); //          difficulty ramp 0→1
+    const firstShot = this.phase === 'playing' && this.attempts === 0;
+    this.hoopZ = firstShot ? -3.0 : -(3.0 + t * 4.0); // -3 → ~-7 deep
+    this.hoopBaseX = 0; //  drift oscillates around centre; depth is the rack
+    this.hoopX = 0;
+    this.ball = { ...START };
+    this.vel = { x: 0, y: 0, z: 0 };
+    this.ballState = 'held';
+    this.touchedRim = false;
+    this.computeGuide();
   }
 
   private endRun() {
     this.phase = 'over';
     this.pendingScore = this.score;
     this.nameEntry = lastName();
-    this.ball.live = false;
+    this.ballState = 'settling';
     void this.refresh();
   }
 
@@ -401,12 +407,7 @@ class HoopsState {
       }
     });
     this.phase = 'ready';
-  }
-
-  orderedTrail(): { x: number; y: number }[] {
-    const out: { x: number; y: number }[] = [];
-    for (let i = 1; i <= TRAIL_LEN; i++) out.push(ballTrail[(trailHead + i) % TRAIL_LEN]);
-    return out;
+    this.rack();
   }
 }
 
