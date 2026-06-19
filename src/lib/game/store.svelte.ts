@@ -248,6 +248,7 @@ class GameState {
     this.timeScale = 1;
     this.prevLevel = 1;
     sfx.play('start');
+    sfx.startBeat();
   }
 
   // ── in-window typing ────────────────────────────────────────────
@@ -322,10 +323,14 @@ class GameState {
     if (this.level > this.prevLevel) sfx.play('levelup');
     this.prevLevel = this.level;
 
+    // On-beat reward: land right on the musical pulse and the trick pays double.
+    const onBeat = sfx.onBeat();
+    if (onBeat) sfx.play('onbeat');
+
     this.activeTrick = trick;
     this.trickStart = this.clock;
     this.combo += 1;
-    const gained = trick.points * this.multiplier;
+    const gained = trick.points * this.multiplier * (onBeat ? 2 : 1);
     this.score += gained;
     this.best = Math.max(this.best, this.score);
     this.landed += 1;
@@ -488,6 +493,7 @@ class GameState {
     this.nameEntry = lastName();
     this.activeTrick = null;
     this.closeWindow();
+    sfx.stopBeat();
     sfx.play('over');
     void this.refresh(); //  show the live global board on the run-over screen
   }

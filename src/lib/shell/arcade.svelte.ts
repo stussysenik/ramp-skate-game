@@ -12,6 +12,8 @@
  * index.html, so refreshing on /hoops restores the game rather than 404ing.
  */
 
+import { sfx } from '../audio/sfx.svelte';
+
 export type GameId = 'skate' | 'hoops';
 export type ArcadeView = 'home' | GameId;
 
@@ -72,6 +74,7 @@ class Arcade {
 
   private navigate(view: ArcadeView) {
     if (view === this.view) return;
+    sfx.stopBeat(); // leaving a game kills its groove
     this.view = view;
     if (typeof history !== 'undefined') {
       history.pushState({ view }, '', pathForView(view));

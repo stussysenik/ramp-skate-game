@@ -57,6 +57,8 @@ const IDEAL_PX = 200; //              upward flick (px) that lands a perfect-pow
 const START_TIME = 30; //     seconds on the shot clock
 const MAKE_TIME = 1.6; //     seconds bought back per make ("save time")
 const SWISH_BONUS = 1.4; //   extra time for a dead-centre swish
+const CLUTCH_TIME = 6; //     seconds to take your one buzzer-beater
+const REVIVE_TIME = 12; //    seconds the board gives back if you sink it
 const LB_KEY = 'rhoops.leaderboard.v1';
 const NAME_KEY = 'rsk.name.v1'; // shared with skate so your name follows you
 const LB_MAX = 10;
@@ -112,6 +114,12 @@ class HoopsState {
   makes = $state(0);
   attempts = $state(0);
   timeLeft = $state(START_TIME);
+
+  // ── last-shot clutch (the addictive comeback) ───────────────────
+  // When the clock hits zero you get ONE final flick; sink it and you're back
+  // in the game with time on the board. Buzzer-beater tension, instant retry.
+  clutch = $state(false);
+  clutchLeft = $state(0);
 
   // ── adaptive difficulty ─────────────────────────────────────────
   skill = $state(0);
@@ -180,8 +188,11 @@ class HoopsState {
     this.makeCam = 0;
     this.driftPhase = 0;
     this.prevLevel = 1;
+    this.clutch = false;
+    this.clutchLeft = 0;
     this.rack();
     sfx.play('start');
+    sfx.startBeat();
   }
 
   /** Physical keyboard fallback (laptops): Enter starts / commits, types a name. */
@@ -290,12 +301,25 @@ class HoopsState {
       if (this.level > this.prevLevel) sfx.play('levelup');
       this.prevLevel = this.level;
 
-      // Shot clock ("save time": makes buy it back).
-      this.timeLeft -= dt;
-      if (this.timeLeft <= 0) {
-        this.timeLeft = 0;
-        this.endRun();
-        return;
+      if (this.clutch) {
+        // Buzzer-beater: one last flick to survive. Resolving the shot decides
+        // it (see resolveMake/resolveMiss); if you stall, the clutch expires.
+        this.clutchLeft -= dt;
+        if (this.clutchLeft <= 0 && this.ballState === 'held') {
+          this.endRun();
+          return;
+        }
+      } else {
+        // Shot clock ("save time": makes buy it back).
+        this.timeLeft -= dt;
+        if (this.timeLeft <= 0) {
+          this.timeLeft = 0;
+          this.clutch = true; //  enter the last shot instead of ending
+          this.clutchLeft = CLUTCH_TIME;
+          this.flash = { text: 'last shot', pts: 0, swish: true };
+          this.flashClearAt = this.realClock + 1.4;
+          sfx.play('levelup'); // tension sting
+        }
       }
     }
 
@@ -353,16 +377,30 @@ class HoopsState {
     const sample = Math.min(1, 0.45 + (Math.min(this.combo, 10) / 10) * 0.55);
     this.skill += (sample - this.skill) * SKILL_RISE;
 
+    // On-beat reward: sink it right on the musical pulse and the bucket pays
+    // double — the rhythm turns the loop hypnotic (the beat-bonus excitement).
+    const onBeat = sfx.onBeat();
     const base = swish ? 3 : 2;
-    const gained = base * this.multiplier;
+    const gained = base * this.multiplier * (onBeat ? 2 : 1);
     this.score += gained;
     this.best = Math.max(this.best, this.score);
-    this.timeLeft = Math.min(START_TIME, this.timeLeft + (swish ? MAKE_TIME + SWISH_BONUS : MAKE_TIME));
-    this.flash = { text: swish ? 'swish!' : 'bucket', pts: gained, swish };
+
+    if (this.clutch) {
+      // CLUTCH: you sank the buzzer-beater — back in the game with time on the
+      // board. The comeback that makes "one more run" irresistible.
+      this.clutch = false;
+      this.timeLeft = REVIVE_TIME;
+      this.flash = { text: 'clutch! back in', pts: gained, swish: true };
+      sfx.play('levelup');
+    } else {
+      this.timeLeft = Math.min(START_TIME, this.timeLeft + (swish ? MAKE_TIME + SWISH_BONUS : MAKE_TIME));
+      this.flash = { text: onBeat ? 'on beat!' : swish ? 'swish!' : 'bucket', pts: gained, swish: swish || onBeat };
+    }
     this.flashClearAt = this.realClock + 1.1;
     this.shake = Math.min(1, this.shake + (swish ? 0.5 : 0.32));
     this.makeCam = 1;
     sfx.play(swish ? 'swish' : 'bucket');
+    if (onBeat) sfx.play('onbeat');
 
     // drop straight through the net for a clean visual, then re-rack FAST — the
     // next ball keeps coming so the run stays a mindless, get-lost-in-it rhythm.
@@ -374,9 +412,15 @@ class HoopsState {
   private resolveMiss() {
     this.combo = 0;
     this.skill = Math.max(0, this.skill - SKILL_DROP);
+    sfx.play('miss');
+    if (this.clutch) {
+      // missed the buzzer-beater — run's over.
+      this.ballState = 'settling';
+      this.endRun();
+      return;
+    }
     this.flash = { text: 'miss', pts: 0, swish: false };
     this.flashClearAt = this.realClock + 0.7;
-    sfx.play('miss');
     // Keep it coming: a quick reload so a miss never stalls the flow.
     this.ballState = 'settling';
     this.rerackAt = this.realClock + 0.28;
@@ -401,9 +445,11 @@ class HoopsState {
 
   private endRun() {
     this.phase = 'over';
+    this.clutch = false;
     this.pendingScore = this.score;
     this.nameEntry = lastName();
     this.ballState = 'settling';
+    sfx.stopBeat();
     sfx.play('over');
     void this.refresh();
   }

@@ -22,6 +22,7 @@ export type Cue =
   | 'clank' //    rattled iron, no score
   | 'miss' //     air ball / brick
   | 'levelup' //  the platform "learned you" and tightened
+  | 'onbeat' //   acted right on the musical beat (the reward ping)
   | 'over'; //    run ends
 
 const MUTE_KEY = 'rsk.muted.v1';
@@ -58,6 +59,84 @@ class Sfx {
     this.muted = !this.muted;
     try { localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0'); } catch { /* non-fatal */ }
     if (!this.muted) this.play('tap');
+  }
+
+  // ── the beat: a looping groove + an on-beat reward window ───────────────
+  // A lookahead scheduler clocks a 4/4 groove off the AudioContext (sample-
+  // accurate), and the games ask onBeat() the instant you act. Acting ON the
+  // pulse pays a bonus — the rhythm makes the "keeps coming" loop hypnotic. The
+  // transport runs even when MUTED so the visual beat pulse keeps the timing
+  // fair; only the audio is gated.
+  private readonly bpm = 112;
+  private readonly beatLen = 60 / 112; //   seconds per quarter-note beat
+  private playing = false;
+  private nextStepTime = 0; //              ctx time of the next 16th step
+  private step = 0; //                      0..15 within the bar
+  private anchor = 0; //                    ctx time of a known beat (for phase math)
+  private schedTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Reactive: bumps on every quarter beat so the HUD can pulse in time. */
+  beatTick = $state(0);
+
+  startBeat() {
+    const ctx = this.ready();
+    if (!ctx || this.playing) return;
+    this.playing = true;
+    this.step = 0;
+    this.nextStepTime = ctx.currentTime + 0.08;
+    this.anchor = this.nextStepTime;
+    this.scheduler();
+  }
+
+  stopBeat() {
+    this.playing = false;
+    if (this.schedTimer) { clearTimeout(this.schedTimer); this.schedTimer = null; }
+  }
+
+  private scheduler() {
+    if (!this.playing || !this.ctx) return;
+    const stepLen = this.beatLen / 4; // 16th note
+    while (this.nextStepTime < this.ctx.currentTime + 0.12) {
+      if (!this.muted) this.scheduleStep(this.step, this.nextStepTime);
+      if (this.step % 4 === 0) {
+        // fire the visual pulse AT the beat (not when scheduled)
+        const ms = Math.max(0, (this.nextStepTime - this.ctx.currentTime) * 1000);
+        setTimeout(() => { this.beatTick++; }, ms);
+      }
+      this.nextStepTime += stepLen;
+      this.step = (this.step + 1) % 16;
+    }
+    this.schedTimer = setTimeout(() => this.scheduler(), 25);
+  }
+
+  /** A basic, driving 4/4: kick on the downbeats, backbeat body, hats on 8ths. */
+  private scheduleStep(step: number, t: number) {
+    if (step % 8 === 0) this.kick(t); //              beats 1 + 3
+    if (step === 4 || step === 12) this.snare(t); //  backbeat (beats 2 + 4)
+    if (step % 2 === 0) this.hat(t, step % 4 === 0 ? 0.04 : 0.025);
+  }
+
+  private kick(t: number) {
+    this.tone(150, t, 0.13, { type: 'sine', gain: 0.34, glideTo: 48 });
+  }
+  private snare(t: number) {
+    this.noise(t, 0.12, 1900, 0.7, 0.07);
+    this.tone(220, t, 0.08, { type: 'triangle', gain: 0.08 });
+  }
+  private hat(t: number, gain: number) {
+    this.noise(t, 0.03, 9000, 2.0, gain);
+  }
+
+  /** Seconds 0..beatLen since the most recent quarter beat (the pulse phase). */
+  private beatPhase(): number {
+    if (!this.ctx || !this.playing) return this.beatLen; // "off-beat" when idle
+    const p = (this.ctx.currentTime - this.anchor) % this.beatLen;
+    return p < 0 ? p + this.beatLen : p;
+  }
+
+  /** Did the player act on the beat? `window` is the forgiveness each side (s). */
+  onBeat(window = 0.13): boolean {
+    const p = this.beatPhase();
+    return Math.min(p, this.beatLen - p) <= window;
   }
 
   // ── voices ────────────────────────────────────────────────────────────
@@ -143,6 +222,10 @@ class Sfx {
         break;
       case 'levelup':
         this.arp([523, 659, 784, 1046], t, 0.06, 0.2, 'triangle', 0.24); // C–E–G–C, "smarter"
+        break;
+      case 'onbeat':
+        this.tone(1568, t, 0.16, { type: 'triangle', gain: 0.26 }); // a bright bell ping on the pulse
+        this.tone(2349, t + 0.005, 0.12, { type: 'sine', gain: 0.14 });
         break;
       case 'over':
         this.arp([659, 523, 392], t, 0.12, 0.26, 'sine', 0.2); // gentle resolve down

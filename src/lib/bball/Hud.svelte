@@ -47,11 +47,18 @@
     </div>
   </header>
 
-  <!-- shot clock: the one clear constraint -->
-  <div class="clock" class:low>
-    <div class="clock-bar"><div class="clock-fill" style:transform="scaleX({hoops.timeFrac})"></div></div>
-    <div class="clock-num">{Math.ceil(hoops.timeLeft)}s</div>
-  </div>
+  <!-- shot clock: the one clear constraint — flips to the clutch buzzer-beater -->
+  {#if hoops.clutch}
+    <div class="clock clutch">
+      <div class="clock-bar"><div class="clock-fill clutch-fill" style:transform="scaleX({Math.max(0, hoops.clutchLeft / 6)})"></div></div>
+      <div class="clock-num">last shot — sink it to stay in</div>
+    </div>
+  {:else}
+    <div class="clock" class:low>
+      <div class="clock-bar"><div class="clock-fill" style:transform="scaleX({hoops.timeFrac})"></div></div>
+      <div class="clock-num">{Math.ceil(hoops.timeLeft)}s</div>
+    </div>
+  {/if}
 
   {#if hoops.flash}
     {#key hoops.flash}

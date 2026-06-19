@@ -444,6 +444,10 @@ html, body {
 .clock.low .clock-num { color: var(--pink); }
 .clock.low { animation: clock-pulse 0.7s var(--ease-out) infinite; }
 @keyframes clock-pulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.03); } }
+/* clutch buzzer-beater: the clock flips orange + urgent, label spelled out */
+.clock.clutch { width: min(86vw, 420px); animation: clock-pulse 0.5s var(--ease-out) infinite; }
+.clock-fill.clutch-fill { background: #f58426; transition: transform 0.1s linear; }
+.clock.clutch .clock-num { min-width: 0; font-size: 13px; letter-spacing: var(--track-wide); text-transform: uppercase; color: #f58426; -webkit-text-stroke: 0; white-space: nowrap; }
 
 /* make / swish flash */
 .hflash {
