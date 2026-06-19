@@ -8,6 +8,7 @@
   import { arcade, GAMES } from './arcade.svelte';
   import { CREDIT, LINKS } from '../ui/marketing';
   import RampLogo from '../ui/RampLogo.svelte';
+  import { sfx } from '../audio/sfx.svelte';
 
   const marks: Record<string, string> = {
     skate: `${import.meta.env.BASE_URL}skate3-mark.svg`,
@@ -28,7 +29,7 @@
           class="gcard"
           style:--accent={g.accent}
           style:--gink={g.ink}
-          onclick={() => arcade.play(g.id)}
+          onclick={() => { sfx.play('tap'); arcade.play(g.id); }}
         >
           <div class="gcard-art">
             <img src={marks[g.id]} alt="" aria-hidden="true" />

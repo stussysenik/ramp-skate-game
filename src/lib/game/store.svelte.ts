@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { surfacePoint, WIDTH } from './halfpipe';
 import { HERO_TRICKS, type Trick } from './tricks';
 import { fetchBoard, submitScore } from './leaderboard';
+import { sfx } from '../audio/sfx.svelte';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
 const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo + skill
@@ -145,6 +146,7 @@ class GameState {
   landed = $state(0);
   missed = $state(0);
   lives = $state(START_LIVES);
+  private prevLevel = 1; //     last seen difficulty rung (to chime on a rise)
 
   // ── leaderboard + name entry (the run-over screen) ──────────────
   board = $state<Score[]>(loadBoard());
@@ -244,6 +246,8 @@ class GameState {
     this.armed = true;
     this.openThresh = OPEN_AT;
     this.timeScale = 1;
+    this.prevLevel = 1;
+    sfx.play('start');
   }
 
   // ── in-window typing ────────────────────────────────────────────
@@ -312,6 +316,11 @@ class GameState {
     const react = this.windowFrac; // 1 = instant read, 0 = last sliver
     const sample = Math.min(1, react * 0.78 + (Math.min(this.combo, 10) / 10) * 0.22);
     this.skill += (sample - this.skill) * SKILL_RISE;
+
+    // A clean, fast land swishes; a last-sliver save still pops a bucket.
+    sfx.play(react > 0.6 ? 'swish' : 'bucket');
+    if (this.level > this.prevLevel) sfx.play('levelup');
+    this.prevLevel = this.level;
 
     this.activeTrick = trick;
     this.trickStart = this.clock;
@@ -467,6 +476,7 @@ class GameState {
     this.bailClearAt = this.realClock + 1.0;
     this.missed += 1;
     this.kick(0.85);
+    sfx.play('miss');
     this.lives -= 1;
     if (this.lives <= 0) this.endRun();
   }
@@ -478,6 +488,7 @@ class GameState {
     this.nameEntry = lastName();
     this.activeTrick = null;
     this.closeWindow();
+    sfx.play('over');
     void this.refresh(); //  show the live global board on the run-over screen
   }
 

@@ -25,6 +25,7 @@
  */
 
 import { fetchBoard, submitScore } from '../game/leaderboard';
+import { sfx } from '../audio/sfx.svelte';
 
 export type Phase = 'ready' | 'playing' | 'over';
 export type BallState = 'held' | 'flying' | 'settling';
@@ -133,6 +134,7 @@ class HoopsState {
   realClock = 0; //             wall-clock seconds (drives juice + the drift)
   private rerackAt = 0; //      clock instant to re-rack a settled ball
   private touchedRim = false;
+  private prevLevel = 1; //     last seen difficulty rung (to chime on a rise)
 
   constructor() {
     this.rack();
@@ -177,7 +179,9 @@ class HoopsState {
     this.shake = 0;
     this.makeCam = 0;
     this.driftPhase = 0;
+    this.prevLevel = 1;
     this.rack();
+    sfx.play('start');
   }
 
   /** Physical keyboard fallback (laptops): Enter starts / commits, types a name. */
@@ -262,6 +266,7 @@ class HoopsState {
     this.ballState = 'flying';
     this.touchedRim = false;
     this.attempts += 1;
+    sfx.play('flick');
   }
 
   // ── per-frame physics + difficulty + clock ──────────────────────
@@ -279,6 +284,11 @@ class HoopsState {
       const spd = 0.7 + this.skill * 1.7;
       this.driftPhase += dt * spd;
       this.hoopX = this.hoopBaseX + Math.sin(this.driftPhase) * amp;
+
+      // The platform "learned you" and tightened a rung — chime it (the pitch,
+      // made audible: Ramp gets smarter the more data your run gives it).
+      if (this.level > this.prevLevel) sfx.play('levelup');
+      this.prevLevel = this.level;
 
       // Shot clock ("save time": makes buy it back).
       this.timeLeft -= dt;
@@ -328,6 +338,7 @@ class HoopsState {
       } else if (norm <= 1.6) {
         this.touchedRim = true; //  clipped iron — still live, but no swish
         this.shake = Math.min(1, this.shake + 0.18);
+        sfx.play('clank');
       }
     }
   }
@@ -351,6 +362,7 @@ class HoopsState {
     this.flashClearAt = this.realClock + 1.1;
     this.shake = Math.min(1, this.shake + (swish ? 0.5 : 0.32));
     this.makeCam = 1;
+    sfx.play(swish ? 'swish' : 'bucket');
 
     // drop straight through the net for a clean visual, then re-rack FAST — the
     // next ball keeps coming so the run stays a mindless, get-lost-in-it rhythm.
@@ -364,6 +376,7 @@ class HoopsState {
     this.skill = Math.max(0, this.skill - SKILL_DROP);
     this.flash = { text: 'miss', pts: 0, swish: false };
     this.flashClearAt = this.realClock + 0.7;
+    sfx.play('miss');
     // Keep it coming: a quick reload so a miss never stalls the flow.
     this.ballState = 'settling';
     this.rerackAt = this.realClock + 0.28;
@@ -391,6 +404,7 @@ class HoopsState {
     this.pendingScore = this.score;
     this.nameEntry = lastName();
     this.ballState = 'settling';
+    sfx.play('over');
     void this.refresh();
   }
 

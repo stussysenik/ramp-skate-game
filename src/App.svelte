@@ -10,6 +10,7 @@
   import Home from './lib/shell/Home.svelte';
   import SkateGame from './lib/skate/SkateGame.svelte';
   import BasketballGame from './lib/bball/BasketballGame.svelte';
+  import SoundToggle from './lib/shell/SoundToggle.svelte';
 </script>
 
 {#key arcade.view}
@@ -23,3 +24,7 @@
     {/if}
   </div>
 {/key}
+
+<!-- The arcade's one sound control: mounted outside the view so it's the same
+     always-accessible button everywhere. -->
+<SoundToggle />
