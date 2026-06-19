@@ -35,6 +35,37 @@ export const BASKETBALL_SHOT_CAM: ShotCamPreset = {
 };
 
 /**
+ * Billiards: an elevated ¾ table view from behind the cue ball, offset to the
+ * side so the felt, both rails, and the bank angles all read — the geometry is
+ * the whole game, so the camera keeps it legible.
+ */
+export const BILLIARDS_SHOT_CAM: ShotCamPreset = {
+  position: [5.5, 15, 16],
+  lookAt: [0, 0, -1.5],
+  fov: 46,
+};
+
+/**
+ * Soccer: behind and above the kicker, offset off the firing axis so a bent
+ * free kick reads as a curve and you see into the goal mouth.
+ */
+export const SOCCER_SHOT_CAM: ShotCamPreset = {
+  position: [6.5, 5.5, 16],
+  lookAt: [0, 2, -4],
+  fov: 52,
+};
+
+/**
+ * Ping pong: low ¾ from the player's end of the table, so the ball's bounce
+ * arc and cross-table placement both read.
+ */
+export const PINGPONG_SHOT_CAM: ShotCamPreset = {
+  position: [3.4, 3.2, 7.4],
+  lookAt: [0, 0.6, -2],
+  fov: 54,
+};
+
+/**
  * The only camera motion for a fixed target: a short decaying shake kick on a
  * make. Mutates `cam.rotation` in place — call it each frame AFTER `cam.lookAt`.
  */
