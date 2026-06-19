@@ -1,33 +1,39 @@
 /**
  * basketball.svelte.ts — Ramp Olympics event #2: flick-to-shoot hoops.
  *
- * THE LOOP: a ball sits in your hands; you *flick it* toward the hoop — swipe
- * harder for the deeper rack, steer left/right with the angle of the flick.
- * Sink it for two; a clean swish (nothing but net) banks a bonus and the combo
- * climbs, so a hot streak multiplies fast. Every few makes the hoop racks back
- * and slides to a new spot, so the run keeps tightening. You get a fixed run
- * clock — score as many as you can before time's up, then your run goes on the
- * global board. The product wink: "nothing but net — every bill paid clean"
+ * THE LOOP: the hoop is bolted down where a hoop belongs — it never moves. YOU
+ * move: each shot you're at a new spot on the court (a spot-shooting drill —
+ * "around the world"), so the angle and distance to the rim keep changing. You
+ * drag to aim the arc and release to shoot; sink it for two, and a clean swish
+ * (nothing but net) banks a bonus while the combo multiplier climbs. A fixed
+ * run clock keeps it urgent — score as many as you can, then your run goes on
+ * the global board. The product wink: "nothing but net — every bill paid clean"
  * (Ramp Bill Pay).
  *
- * Physics is honest projectile motion (gravity + a generous rim) so makes feel
- * earned, not scripted. The flick is the SAME input language as skate, so the
- * suite controls consistently. State lives in one `ArcadeRun` subclass read by
- * both the 3D scene and the HUD.
+ * Physics is honest projectile motion. The forward speed is SOLVED from the
+ * spot's distance to the fixed rim (so every spot is reachable), then scaled by
+ * how hard you flicked — perfect power swishes, weak falls short, hard sails
+ * long. The flick's angle aims left/right. Power × aim = the whole skill, and
+ * the parabola is drawn on the court so the geometry is visible. State lives in
+ * one `ArcadeRun` subclass read by both the 3D scene and the HUD.
  */
 import { ArcadeRun } from './run.svelte';
 
 const RUN_SECONDS = 45;
-const GRAVITY = 24; //        world gravity (units/s²)
-export const BALL_R = 0.42; // ball radius
-export const RIM_Y = 5.2; //  rim height
-export const RIM_R = 1.3; //   rim inner radius (forgiving, but skill still reads)
-const START = { x: 0, y: 1.5, z: 9 }; //   where the ball is held, near the camera
+const GRAVITY = 24; //         world gravity (units/s²)
+export const BALL_R = 0.42; //  ball radius
+export const RIM_Y = 5.2; //    rim height
+export const RIM_R = 1.3; //    rim inner radius (forgiving, but skill still reads)
 
-const THETA = (58 * Math.PI) / 180; // launch angle (a clean, high-arc jumper)
+/** The hoop is FIXED — physical, bolted to the floor. You shoot from spots. */
+export const HOOP_X = 0;
+export const HOOP_Z = -2;
+const SPOT_Y = 1.5; //          ball-release height (the shooter's hands)
+
+const THETA = (56 * Math.PI) / 180; // launch angle (a clean jump-shot arc)
 const TAN = Math.tan(THETA);
-const RISE = RIM_Y - START.y; //     vertical climb from hands to rim
-const IDEAL_PX = 200; //             upward flick (px) that lands a perfect-power shot
+const RISE = RIM_Y - SPOT_Y; //      vertical climb from hands to rim
+const IDEAL_PX = 200; //             upward flick (px) for a perfect-power shot
 
 export type BallState = 'held' | 'flying' | 'settling';
 
@@ -43,24 +49,28 @@ export interface Shot {
 }
 
 class Basketball extends ArcadeRun {
-  ball = $state<Vec3>({ ...START });
+  ball = $state<Vec3>({ x: 0, y: SPOT_Y, z: 7 });
   vel: Vec3 = { x: 0, y: 0, z: 0 };
   ballState = $state<BallState>('held');
 
-  /** Hoop placement (rim centre). z is negative = ahead, into the screen. */
-  hoopX = $state(0);
-  hoopZ = $state(-3);
-  makes = $state(0); //         total baskets this run (drives the rack sequence)
+  /** The shooting spot (where the held ball sits). Moves every shot, not the rim. */
+  spot = $state<Vec3>({ x: 0, y: SPOT_Y, z: 7 });
+
+  // The rim is fixed; exposed for the scene to read (never mutated).
+  readonly hoopX = HOOP_X;
+  readonly hoopZ = HOOP_Z;
+
+  makes = $state(0); //          baskets this run (drives the difficulty ramp)
   shotsTaken = $state(0);
 
   // transient feedback (make / swish / miss banner)
   feedback = $state<Shot | null>(null);
-  shake = $state(0); //         decaying impulse for the camera kick on a make
+  shake = $state(0); //          decaying impulse for the camera kick on a make
 
   // ── aim assist: the visible geometry of the shot ────────────────
-  // `guide` is the perfect parabola into the current hoop (always shown while
-  // you hold the ball — it teaches power + where to lead). `preview` is the
-  // live arc for your current drag, so you can see the shot before you release.
+  // `guide` is the perfect parabola from the spot into the rim (shown while you
+  // hold the ball — it teaches power + aim). `preview` is the live arc for your
+  // current drag, so you can see the shot before you release.
   guide = $state<Vec3[]>([]);
   preview = $state<Vec3[]>([]);
   aiming = $state(false);
@@ -80,18 +90,9 @@ class Basketball extends ArcadeRun {
     this.rack();
   }
 
-  /**
-   * A flick from the HUD: launch the held ball. dx,dy are the swipe delta (px).
-   *
-   * Forward speed is SOLVED from the hoop's distance (so every hoop, near or
-   * deep, is reachable), then scaled by how hard you flicked — a perfect flick
-   * (~IDEAL_PX) drops it dead-centre, a weak one falls short, a hard one sails
-   * long. The horizontal angle of the flick aims left/right, so you have to
-   * lead the hoop as it moves each shot. Power × aim = the whole skill.
-   */
-  /** Horizontal speed that arcs from the hands to the rim at the current depth. */
+  /** Horizontal speed that arcs from the current spot to the rim. */
   private idealVh() {
-    const dz = START.z - this.hoopZ;
+    const dz = this.spot.z - HOOP_Z; //  forward distance, spot → fixed rim
     return Math.sqrt((GRAVITY * dz * dz) / (2 * (dz * TAN - RISE)));
   }
 
@@ -104,10 +105,10 @@ class Basketball extends ArcadeRun {
     return { x: (dx / 200) * 6, y: vh * TAN, z: -vh };
   }
 
-  /** Sample a parabola from the start point for `n` steps — the visible geometry. */
+  /** Sample a parabola from the current spot for `n` steps — the visible geometry. */
   private sampleArc(v: Vec3, n: number): Vec3[] {
     const pts: Vec3[] = [];
-    let x = START.x, y = START.y, z = START.z, vy = v.y;
+    let x = this.spot.x, y = this.spot.y, z = this.spot.z, vy = v.y;
     const dt = 0.06;
     for (let i = 0; i < n; i++) {
       pts.push({ x, y, z });
@@ -115,16 +116,16 @@ class Basketball extends ArcadeRun {
       z += v.z * dt;
       y += vy * dt;
       vy -= GRAVITY * dt;
-      if (y < 0.2 || z < this.hoopZ - 1.2) break;
+      if (y < 0.2 || z < HOOP_Z - 1.2) break;
     }
     return pts;
   }
 
-  /** The perfect parabola into the current hoop (recomputed whenever it moves). */
+  /** The perfect parabola from the spot into the fixed rim (recomputed per spot). */
   private computeGuide() {
     const vh = this.idealVh();
-    const dz = START.z - this.hoopZ;
-    const vx = (this.hoopX - START.x) / (dz / vh); //  lateral speed to land on centre
+    const dz = this.spot.z - HOOP_Z;
+    const vx = (HOOP_X - this.spot.x) / (dz / vh); //  lateral speed to land on centre
     this.guide = this.sampleArc({ x: vx, y: vh * TAN, z: -vh }, 18);
   }
 
@@ -171,7 +172,7 @@ class Basketball extends ArcadeRun {
     if (this.ballState === 'flying') {
       this.integrate(dt, /* checkRim */ true);
       // missed the rim entirely: hit the floor, or sailed past the hoop
-      if (this.ballState === 'flying' && (this.ball.y <= BALL_R || this.ball.z < this.hoopZ - 2)) {
+      if (this.ballState === 'flying' && (this.ball.y <= BALL_R || this.ball.z < HOOP_Z - 2)) {
         this.resolveMiss();
       }
     } else if (this.ballState === 'settling') {
@@ -196,7 +197,7 @@ class Basketball extends ArcadeRun {
 
     if (!checkRim || this.vel.y >= 0) return; //  only score on the way down
     if (prevY > RIM_Y && this.ball.y <= RIM_Y) {
-      const d = Math.hypot(this.ball.x - this.hoopX, this.ball.z - this.hoopZ);
+      const d = Math.hypot(this.ball.x - HOOP_X, this.ball.z - HOOP_Z);
       if (d <= RIM_R) {
         this.resolveMake(d);
       } else if (d <= RIM_R + BALL_R + 0.25) {
@@ -227,29 +228,26 @@ class Basketball extends ArcadeRun {
   }
 
   /**
-   * Place the hoop for the next shot. It moves every shot — lateral spread and
-   * depth both widen as your make count climbs, so the run keeps tightening.
+   * Pick the next shooting spot. The first shot of a run is a straight-on gimme
+   * so you find the feel; after that the spot ranges wider (angle) and deeper
+   * (distance) as your make count climbs, so the run keeps tightening.
    */
-  private placeHoop() {
-    // The first shot of a run is a centred gimme so you find the feel; after
-    // that the hoop ranges wider and deeper as your make count climbs.
+  private placeSpot() {
     if (this.shotsTaken === 0) {
-      this.hoopX = 0;
-      this.hoopZ = -3.2;
+      this.spot = { x: 0, y: SPOT_Y, z: 7 };
     } else {
-      const t = Math.min(1, this.makes / 14); //          difficulty ramp 0→1
-      const spread = 0.8 + t * 2.4; //                    ±0.8 → ±3.2 lateral
-      const back = 2.8 + Math.random() * (1.4 + t * 3.0); // 2.8 → up to ~7.2 deep
-      this.hoopX = (Math.random() * 2 - 1) * spread;
-      this.hoopZ = -back;
+      const t = Math.min(1, this.makes / 14); //              difficulty ramp 0→1
+      const xr = 1.0 + t * 2.6; //                            ±1.0 → ±3.6 angle
+      const z = 6.5 + Math.random() * (1.5 + t * 3.0); //     6.5 → up to ~11 deep
+      this.spot = { x: (Math.random() * 2 - 1) * xr, y: SPOT_Y, z };
     }
     this.computeGuide();
   }
 
-  /** Re-rack a held ball at the start spot and move the hoop. */
+  /** Re-rack a held ball at a fresh shooting spot (the rim stays put). */
   private rack() {
-    this.placeHoop();
-    this.ball = { ...START };
+    this.placeSpot();
+    this.ball = { ...this.spot };
     this.vel = { x: 0, y: 0, z: 0 };
     this.ballState = 'held';
   }

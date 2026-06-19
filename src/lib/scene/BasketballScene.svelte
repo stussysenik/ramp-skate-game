@@ -25,20 +25,23 @@
   const BLUE = '#1d6fb8'; //   royal blue — court accent
 
   let cam = $state<THREE.PerspectiveCamera>();
-  let hoop = $state<THREE.Group>();
   let ballSpin = $state<THREE.Group>();
-  const hoopGoal = new THREE.Vector3(0, 0, -3);
-  let spin = 0; // ball roll accumulator while it flies
+  const lookAt = new THREE.Vector3(0, 4, -1);
+  let spin = 0; //  ball roll accumulator while it flies
+  let flow = $state(0); // animates the guide trail so it reads as a live, moving arc
+
+  // Animated opacity for the guide dots: a pulse that travels along the parabola
+  // toward the hoop, so the trail feels alive the moment you pick the ball up.
+  function guideGlow(i: number) {
+    const fade = Math.max(0.14, 0.55 - i * 0.02);
+    const pulse = 0.5 + 0.5 * Math.sin(flow * 4 - i * 0.7);
+    return fade * (0.55 + 0.6 * pulse);
+  }
 
   useTask((delta) => {
     bball.update(delta);
     const dt = Math.min(delta, 1 / 20);
-
-    // Glide the hoop to its current rack.
-    if (hoop) {
-      hoopGoal.set(bball.hoopX, 0, bball.hoopZ);
-      hoop.position.lerp(hoopGoal, 1 - Math.exp(-6 * dt));
-    }
+    flow += dt;
 
     // Tumble the ball while it's in the air; settle the spin when held.
     if (ballSpin) {
@@ -47,27 +50,22 @@
     }
 
     if (!cam) return;
-    // Camera holds behind the ball start, easing slightly toward the hoop's x so
-    // off-centre racks stay framed. A make adds a quick shake kick.
-    const tx = bball.hoopX * 0.18;
-    cam.position.x += (tx - cam.position.x) * (1 - Math.exp(-3 * dt));
-    let rx = 0, ry = 0, rz = 0;
+    // Fixed elevated 3/4 broadcast camera. The hoop never moves (it's bolted
+    // down), so the camera stays put too — the shot reads as a real parabola and
+    // you see the ball drop *through* the ring. Only a make adds a shake kick.
+    cam.lookAt(lookAt);
     const sh = bball.shake;
     if (sh > 0.001) {
       const k = sh * sh;
       const rt = bball.realClock;
-      rz = Math.sin(rt * 90) * k * 0.04;
-      rx = Math.sin(rt * 67 + 1.3) * k * 0.03;
-      ry = Math.cos(rt * 78) * k * 0.025;
+      cam.rotation.z += Math.sin(rt * 90) * k * 0.04;
+      cam.rotation.x += Math.sin(rt * 67 + 1.3) * k * 0.03;
+      cam.rotation.y += Math.cos(rt * 78) * k * 0.025;
     }
-    cam.lookAt(bball.hoopX * 0.5, 3.6, bball.hoopZ);
-    cam.rotation.x += rx;
-    cam.rotation.y += ry;
-    cam.rotation.z += rz;
   });
 </script>
 
-<T.PerspectiveCamera bind:ref={cam} makeDefault fov={52} position={[0, 4.4, 16]} />
+<T.PerspectiveCamera bind:ref={cam} makeDefault fov={54} position={[6.5, 6.6, 15]} />
 
 <!-- Bright, sunny arena light to match the skate event's poster-paint look. -->
 <T.Color attach="background" args={['#dfeaff']} />
@@ -107,8 +105,8 @@
   <T.MeshStandardMaterial color={BLUE} roughness={1} />
 </T.Mesh>
 
-<!-- ── the hoop assembly (damps to the current rack) ─────────────────────── -->
-<T.Group bind:ref={hoop}>
+<!-- ── the hoop assembly — fixed in place, bolted to the floor ───────────── -->
+<T.Group position={[bball.hoopX, 0, bball.hoopZ]}>
   <!-- pole -->
   <T.Mesh position={[0, RIM_Y / 2, -RIM_R - 0.6]} castShadow>
     <T.CylinderGeometry args={[0.22, 0.22, RIM_Y + 1.6, 16]} />
@@ -145,8 +143,8 @@
 {#if bball.ballState === 'held'}
   {#each bball.guide as p, i (i)}
     <T.Mesh position={[p.x, p.y, p.z]}>
-      <T.SphereGeometry args={[0.09, 8, 8]} />
-      <T.MeshBasicMaterial color="#d6fb51" transparent opacity={Math.max(0.12, 0.5 - i * 0.022)} toneMapped={false} />
+      <T.SphereGeometry args={[0.1, 8, 8]} />
+      <T.MeshBasicMaterial color="#d6fb51" transparent opacity={guideGlow(i)} toneMapped={false} />
     </T.Mesh>
   {/each}
 {/if}
