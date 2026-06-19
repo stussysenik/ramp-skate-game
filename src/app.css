@@ -131,6 +131,9 @@ html, body {
 }
 .stat.combo .stat-v { transition: color var(--t2) var(--ease-out); }
 .stat.combo.hot { background: var(--pink); border-color: var(--ink); animation: combo-pop var(--t2) var(--ease-spring); }
+/* clock running out (basketball): flash the time stat red-orange */
+.stat.low { background: #ff5a1f; border-color: var(--ink); }
+.stat.low .stat-v, .stat.low .stat-k { color: var(--paper); opacity: 1; }
 .stat.combo.hot .stat-v, .stat.combo.hot .stat-k { color: var(--paper); opacity: 1; }
 @keyframes combo-pop { from { transform: scale(0.9); } 60% { transform: scale(1.08); } }
 
@@ -402,6 +405,11 @@ html, body {
 }
 .tile:hover { transform: translate(-1px, -1px); box-shadow: var(--stk); }
 .tile:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.tile-product {
+  font-size: 9px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase;
+  color: var(--ink); opacity: 0.5; align-self: flex-start;
+  border-left: 3px solid var(--c); padding-left: 6px; line-height: 1.1;
+}
 .tile-name { font-weight: var(--fw); font-size: 19px; text-transform: lowercase; }
 .tile-blurb { font-size: 11.5px; font-weight: var(--fw-med); opacity: 0.62; line-height: 1.25; }
 .tile-go { margin-top: auto; font-size: 11px; font-weight: var(--fw-bold); letter-spacing: var(--track-wide); text-transform: uppercase; color: var(--c); }

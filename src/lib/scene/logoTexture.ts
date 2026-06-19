@@ -89,6 +89,83 @@ export function makeBillboardTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * A real basketball skin: orange leather with the classic seam pattern drawn
+ * as an equirectangular map (SphereGeometry's default UVs are equirectangular,
+ * so a vertical line = a meridian seam, a horizontal line = the equator). Far
+ * more "ball" than a couple of seam rings.
+ */
+export function makeBasketballTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  // Leather base with a soft top-light sheen.
+  const g = ctx.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, '#f2913a');
+  g.addColorStop(0.5, '#e07b22');
+  g.addColorStop(1, '#c9661a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  ctx.strokeStyle = '#1a1411';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 13;
+
+  // Equator + the two meridian seams (front/back wrap), then the side curves.
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  ctx.lineTo(1024, 256); //          equator
+  ctx.moveTo(512, 0);
+  ctx.lineTo(512, 512); //           centre meridian
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 512); //             wrap meridian (left edge)
+  ctx.moveTo(1024, 0);
+  ctx.lineTo(1024, 512); //          wrap meridian (right edge)
+  ctx.stroke();
+
+  // The signature curved panel seams either side of centre.
+  ctx.beginPath();
+  ctx.moveTo(256, 0);
+  ctx.quadraticCurveTo(180, 256, 256, 512);
+  ctx.moveTo(768, 0);
+  ctx.quadraticCurveTo(844, 256, 768, 512);
+  ctx.stroke();
+
+  return finalize(c);
+}
+
+/**
+ * A courtside-style product billboard: the ramp wordmark plus a product line
+ * (e.g. "BILL PAY") on a bold ink panel. Each Olympics arena advertises the
+ * Ramp product it's themed around, so the suite reads as one campaign.
+ */
+export function makeProductBillboard(product: string, accent = LIME): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 384;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = INK;
+  roundRect(ctx, 0, 0, c.width, c.height, 48);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = accent;
+  roundRect(ctx, 22, 22, c.width - 44, c.height - 44, 34);
+  ctx.stroke();
+
+  drawRampMark(ctx, 96, 78, 130, accent);
+  ctx.fillStyle = accent;
+  ctx.font = '900 168px Arial, Helvetica, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ramp', 256, 138);
+
+  ctx.fillStyle = '#f6f6f2';
+  ctx.font = '800 120px Arial, Helvetica, sans-serif';
+  ctx.fillText(product.toUpperCase(), 96, 288);
+  return finalize(c);
+}
+
+/**
  * A Ramp credit card prop — the literal "ramp card" the game is promoting.
  * Standard card aspect (~1.585:1). Lime accents on ink, chip, masked number.
  */

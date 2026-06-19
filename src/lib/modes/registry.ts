@@ -15,6 +15,8 @@
 import type { Component } from 'svelte';
 import SkateScene from '../scene/Scene.svelte';
 import SkateHud from '../ui/Hud.svelte';
+import BasketballScene from '../scene/BasketballScene.svelte';
+import BasketballHud from '../ui/BasketballHud.svelte';
 
 export interface GameMode {
   /** Stable id; also the leaderboard namespace (`[a-z0-9-]{1,16}`). */
@@ -23,6 +25,8 @@ export interface GameMode {
   label: string;
   /** One line of show-don't-tell copy under the title. */
   blurb: string;
+  /** The Ramp product this event advertises (small tile tag). */
+  product: string;
   /** Tile accent (left edge / hover) — a CSS colour. */
   accent: string;
   /** Threlte scene, mounted inside the shared `<Canvas>`. */
@@ -35,10 +39,20 @@ export const MODES: GameMode[] = [
   {
     id: 'skate',
     label: 'Skate',
-    blurb: 'ride the lip, type the trick, bank the air',
+    blurb: 'ride the lip, flick the trick, bank the air',
+    product: 'time is money',
     accent: 'var(--lime)',
     Scene: SkateScene,
     Hud: SkateHud,
+  },
+  {
+    id: 'basketball',
+    label: 'Basketball',
+    blurb: 'nothing but net — every bill paid clean',
+    product: 'ramp bill pay',
+    accent: '#f58426',
+    Scene: BasketballScene,
+    Hud: BasketballHud,
   },
 ];
 
@@ -50,12 +64,12 @@ export const MODES: GameMode[] = [
 export interface UpcomingMode {
   label: string;
   blurb: string;
+  product: string;
   accent: string;
 }
 
 export const UPCOMING: UpcomingMode[] = [
-  { label: 'Billiards', blurb: 'cushion the cue, sink the run', accent: '#1f7a4d' },
-  { label: 'Basketball', blurb: 'arc it deep, drain the swish', accent: '#f58426' },
-  { label: 'Soccer', blurb: 'bend the free kick past the keeper', accent: '#1d6fb8' },
-  { label: 'Ping Pong', blurb: 'trade the rally, take the point', accent: 'var(--pink)' },
+  { label: 'Billiards', blurb: 'read the angle, bank the shot, stack the yield', product: 'ramp treasury', accent: '#1f7a4d' },
+  { label: 'Soccer', blurb: 'bend it past borders, expensed on landing', product: 'ramp travel', accent: '#1d6fb8' },
+  { label: 'Ping Pong', blurb: 'trade the rally, catch every point', product: 'ramp expense', accent: 'var(--pink)' },
 ];
