@@ -32,6 +32,17 @@
 
   type Row = Entry & { rank: number; you: boolean };
 
+  // On narrow screens the full rail would crowd the centred prompt, so it
+  // collapses to two rows (the leader + you) and tucks under the score.
+  let narrow = $state(typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches);
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 560px)');
+    const on = () => { narrow = mq.matches; };
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  });
+
   const rows = $derived.by<Row[]>(() => {
     // Real entries first; pad with pace-setters whose name isn't already real.
     const realNames = new Set(board.map((e) => e.name));
@@ -46,8 +57,8 @@
       .map((e, i) => ({ ...e, rank: i + 1 }));
     if (!ranked.length) return [];
 
-    const top = ranked.slice(0, 4);
-    // Always keep your own row visible, even when you're below the top four.
+    const top = ranked.slice(0, narrow ? 2 : 4);
+    // Always keep your own row visible, even when you're below the cutoff.
     if (live) {
       const you = ranked.find((r) => r.you);
       if (you && !top.some((r) => r.you)) top[top.length - 1] = you;
@@ -118,8 +129,11 @@
   .lb-row.you .lb-rank,
   .lb-row.you .lb-name { color: #14131a; }
 
-  @media (max-width: 540px) {
-    .liveboard { width: 116px; right: 8px; padding: 7px 7px 5px; }
+  @media (max-width: 560px) {
+    /* collapsed to 2 rows (leader + you) on the right edge, vertically centred —
+       the one band that clears the top (clock/stats) AND the bottom (dock) AND
+       the centred trick prompt, on both games */
+    .liveboard { width: 118px; right: 8px; top: 50%; transform: translateY(-50%); padding: 6px 7px 5px; }
     .lb-row { font-size: 11px; }
   }
   @media (prefers-reduced-motion: reduce) {

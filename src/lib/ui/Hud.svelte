@@ -48,7 +48,6 @@
 <!-- ── top bar: brand · score · combo · lives (playing) ────────────────── -->
 {#if game.phase === 'playing'}
   <header class="hud-top">
-    <div class="brand"><RampLogo size={24} /><span class="brand-tag">skate</span></div>
     <div class="stats">
       <div class="stat">
         <span class="stat-k">score</span>
@@ -203,5 +202,7 @@
   <LiveBoard board={game.board} pace={RIVALS.skate} liveScore={game.score} live accent="#d6fb51" />
 {/if}
 
-<!-- quiet corner mark: Ramp is the vibe, not the pitch -->
-<a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">{CREDIT}</a>
+<!-- quiet corner mark — hidden during play so it never shares the dock's space -->
+{#if game.phase !== 'playing'}
+  <a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">{CREDIT}</a>
+{/if}

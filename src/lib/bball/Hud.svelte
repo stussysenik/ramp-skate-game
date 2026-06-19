@@ -30,7 +30,6 @@
 
 {#if hoops.phase === 'playing'}
   <header class="hud-top">
-    <div class="brand hoops-brand"><span class="hoops-dot"></span><span class="brand-tag">hoops</span></div>
     <div class="stats">
       <div class="stat">
         <span class="stat-k">score</span>
@@ -131,4 +130,6 @@
   </div>
 {/if}
 
-<a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">ramp</a>
+{#if hoops.phase !== 'playing'}
+  <a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">ramp</a>
+{/if}

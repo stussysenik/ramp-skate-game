@@ -95,7 +95,7 @@ html, body {
    ============================================================================= */
 .hud-top {
   position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-hud);
-  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2);
+  display: flex; align-items: flex-start; justify-content: flex-end; gap: var(--s2);
   padding: max(var(--s3), env(safe-area-inset-top)) clamp(10px, 3.5vw, 26px) 0;
   animation: drop var(--t3) var(--ease-out) both;
 }
@@ -287,7 +287,9 @@ html, body {
    bottom dock — always-visible touch controls + the helper arrow
    ============================================================================= */
 .dock {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-hud);
+  /* inset from both edges so the full-width bar never sits over the corner
+     chrome (the sound toggle, bottom-left); symmetric so chips stay centred */
+  position: absolute; left: 64px; right: 64px; bottom: 0; z-index: var(--z-hud);
   display: flex; flex-direction: column; align-items: center; gap: var(--s2);
   padding: 0 clamp(8px, 3vw, 22px) calc(var(--s3) + env(safe-area-inset-bottom));
   animation: drop-up var(--t3) var(--ease-out) both;
@@ -465,3 +467,13 @@ html, body {
 .hoops-screen .card { background: var(--glass); }
 .hoops-logo { display: grid; place-items: center; }
 .hoops-title { font-weight: var(--fw); font-size: clamp(26px, 7vw, 44px); letter-spacing: -0.01em; text-transform: lowercase; -webkit-text-stroke: 1.5px var(--ink); }
+
+/* =============================================================================
+   SPATIAL ZONES (mobile) — every floating element owns an exclusive rectangle.
+   On narrow screens the corners get crowded, so: the bottom dock insets to
+   clear the sound toggle (bottom-left), and the quiet credit mark hides during
+   play (it returns on home / run-over). Verified with a bounding-box overlap
+   detector — nothing shares space.
+   ============================================================================= */
+/* dock already insets to clear the sound toggle at every width (base rule);
+   the credit mark is hidden during play — nothing else needs the corners */
