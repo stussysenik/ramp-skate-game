@@ -50,8 +50,8 @@ export const BILLIARDS_SHOT_CAM: ShotCamPreset = {
  * free kick reads as a curve and you see into the goal mouth.
  */
 export const SOCCER_SHOT_CAM: ShotCamPreset = {
-  position: [6.5, 5.5, 16],
-  lookAt: [0, 2, -4],
+  position: [5.5, 5, 4.5],
+  lookAt: [0, 1.6, -9],
   fov: 52,
 };
 
