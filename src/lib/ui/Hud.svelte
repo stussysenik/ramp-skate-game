@@ -9,10 +9,12 @@
    *               landed + bail stickers, and the always-visible touch controls
    *   · over    → run-over screen: type your name, see where you land on the board
    *
-   * MOBILE: the trick chips ARE the controls — big, tappable, always on screen —
-   * and an animated "tap a move" arrow points right at them so there's never a
-   * hidden gesture to discover. A hidden field summons the soft keyboard for
-   * players who'd rather type.
+   * ONE CONTROL, EVERY INPUT: the trick chips ARE the controls — big, always on
+   * screen. When a window opens the matching chip lights up; you land it the
+   * same way on every device — TAP it (touch), CLICK it (mouse), or TYPE its
+   * name (keyboard). On touch you can also just SWIPE UP anywhere to commit the
+   * lit trick. No soft keyboard is ever summoned: on a laptop the real keyboard
+   * is right there, and on touch the chips + swipe are the whole game.
    */
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
@@ -39,21 +41,6 @@
     return rows.slice(0, 8);
   });
 
-  // Hidden field summons the mobile soft keyboard; we forward its InputEvents
-  // into the same router (soft keyboards don't fire reliable keydowns).
-  let hidden: HTMLInputElement | undefined = $state();
-  function summonKeyboard() {
-    hidden?.focus();
-  }
-  function onSoftInput(e: Event) {
-    const ev = e as InputEvent;
-    if (ev.inputType === 'deleteContentBackward') {
-      game.key('Backspace');
-    } else if (ev.data && ev.data.length === 1) {
-      game.key(ev.data);
-    }
-    if (ev.target) (ev.target as HTMLInputElement).value = '';
-  }
 </script>
 
 <!-- ── top bar: brand · score · combo · lives (playing) ────────────────── -->
@@ -68,6 +55,10 @@
       <div class="stat combo" class:hot={game.combo > 1}>
         <span class="stat-k">combo</span>
         <span class="stat-v">×{game.multiplier}</span>
+      </div>
+      <div class="stat level" class:hot={game.level >= 4} aria-label="difficulty level {game.level}">
+        <span class="stat-k">level</span>
+        <span class="stat-v">{game.level}</span>
       </div>
       <div class="stat lives" aria-label="{game.lives} lives left">
         <span class="stat-k">lives</span>
@@ -124,7 +115,7 @@
         aria-hidden="true"
         onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
       />
-      <button class="cue" onclick={() => { summonKeyboard(); game.start(); }}>
+      <button class="cue" onclick={() => game.start()}>
         <span class="cue-key">{COPY.start}</span>
         <span class="cue-sub">{COPY.cue}</span>
       </button>
@@ -153,11 +144,11 @@
     <div class="card">
       <div class="over-tag">{COPY.over}</div>
       <div class="over-score">{game.pendingScore.toLocaleString('en-US')}</div>
-      <div class="over-sub">{game.madeBoard ? 'you made the board —' : 'name your run —'} type your name</div>
+      <div class="over-sub">{game.madeBoard ? 'you made the board —' : 'name your run —'} type a name (optional)</div>
 
-      <button class="name" onclick={summonKeyboard} aria-label="Type your name">
+      <div class="name" aria-label="Your name">
         <span class="name-val">{game.nameEntry || ' '}</span><span class="caret"></span>
-      </button>
+      </div>
 
       <div class="board">
         {#each liveBoard as e, i (i + e.name + e.score)}
@@ -169,7 +160,7 @@
         {/each}
       </div>
 
-      <button class="cue small" onclick={() => { summonKeyboard(); game.commit(); }}>
+      <button class="cue small" onclick={() => game.commit()}>
         <span class="cue-key">{COPY.again}</span>
         <span class="cue-sub">{COPY.cue}</span>
       </button>
@@ -182,7 +173,7 @@
   <footer class="dock">
     <div class="hint" aria-hidden="true">
       <span class="hint-arrow">▾</span>
-      <span class="hint-text">type or tap a move</span>
+      <span class="hint-text">tap the lit move · or type it · or swipe up</span>
       <span class="hint-arrow">▾</span>
     </div>
     <div class="chips">
@@ -200,25 +191,6 @@
     </div>
   </footer>
 {/if}
-
-<!-- hidden field (always present): summons the mobile soft keyboard for both
-     trick-typing and name entry; its keystrokes route through game.key -->
-<input
-  bind:this={hidden}
-  class="hidden-input"
-  type="text"
-  autocomplete="off"
-  autocapitalize="none"
-  autocorrect="off"
-  spellcheck="false"
-  inputmode="text"
-  aria-hidden="true"
-  name="rsk-trick"
-  data-lpignore="true"
-  data-1p-ignore="true"
-  data-form-type="other"
-  oninput={onSoftInput}
-/>
 
 <!-- quiet corner mark: Ramp is the vibe, not the pitch -->
 <a class="markout" href={LINKS.ramp} target="_blank" rel="noopener" aria-label="ramp.com">{CREDIT}</a>

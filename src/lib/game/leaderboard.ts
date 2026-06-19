@@ -38,7 +38,11 @@ function isValidBoard(b: unknown): b is Score[] {
   );
 }
 
-async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] | null> {
+async function request(method: 'GET' | 'POST', game: string, body?: unknown): Promise<Score[] | null> {
+  // One API, many boards: the game id is a query param (the server may key a
+  // sorted set per game). In local dev the endpoint 404s and we fall back to the
+  // local cache, so this is harmless before the API knows about games.
+  const url = game ? `${API}?game=${encodeURIComponent(game)}` : API;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -48,7 +52,7 @@ async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] 
         init.headers = { 'content-type': 'application/json' };
         init.body = JSON.stringify(body);
       }
-      const res = await fetch(API, init);
+      const res = await fetch(url, init);
       clearTimeout(timer);
 
       // 503 = not provisioned yet, 404 = local dev: both are "no remote", give up quietly.
@@ -84,12 +88,12 @@ async function request(method: 'GET' | 'POST', body?: unknown): Promise<Score[] 
   return null;
 }
 
-/** Fetch the global top-N. Returns `null` if the remote is unreachable/disabled. */
-export function fetchBoard(): Promise<Score[] | null> {
-  return request('GET');
+/** Fetch the global top-N for a game. Returns `null` if the remote is unreachable/disabled. */
+export function fetchBoard(game = 'skate'): Promise<Score[] | null> {
+  return request('GET', game);
 }
 
 /** Submit a run; resolves with the fresh global top-N, or `null` on failure. */
-export function submitScore(name: string, score: number): Promise<Score[] | null> {
-  return request('POST', { name, score });
+export function submitScore(name: string, score: number, game = 'skate'): Promise<Score[] | null> {
+  return request('POST', game, { name, score, game });
 }

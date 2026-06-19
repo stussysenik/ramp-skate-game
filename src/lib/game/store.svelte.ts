@@ -25,13 +25,26 @@
 
 import * as THREE from 'three';
 import { surfacePoint, WIDTH } from './halfpipe';
-import { TRICKS, type Trick } from './tricks';
+import { HERO_TRICKS, type Trick } from './tricks';
 import { fetchBoard, submitScore } from './leaderboard';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
-const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
-const OPEN_AT = 0.46; //      |phase| at which the trick window opens
+const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo + skill
+const OPEN_AT = 0.46; //      base |phase| at which the trick window opens (jittered)
 const TRAIL_LEN = 72; //      points retained in the ghost trail
+
+// ── adaptive difficulty (the game learns you) ────────────────────────────
+// A live `skill` estimate (0 green → 1 dialled-in) is grown from how *fast* you
+// land (time-based: how much of the window was left) and how long your streak
+// runs (succession: combo), and cut hard on a miss. It then drives the pace,
+// how tight the window hangs, and how high the trick tier climbs — so the
+// challenge tracks YOU, not a fixed script. Timing is also jittered each window
+// so the exact beat is never predictable.
+const SKILL_RISE = 0.26; //   how fast skill eases toward a good land sample
+const SKILL_DROP = 0.2; //    how much a miss knocks skill back
+const WINDOW_BASE = 2.4; //   sim-seconds of hang at zero skill
+const WINDOW_FLOOR = 1.05; // never tighten below this (longest names stay landable)
+const WINDOW_TIGHTEN = 1.0; // max sim-seconds shaved off by full skill
 
 const START_LIVES = 3; //     bails you get before the run ends
 const SLOWMO_WINDOW = 0.66; // timeScale while a window is open (a gentle hang)
@@ -115,11 +128,15 @@ class GameState {
   target = $state<Trick | null>(null);
   matchLen = $state(0); //  how many chars of the target you've typed correctly
   private armed = true; //  one window per approach to a lip
+  private openThresh = OPEN_AT; // jittered per approach so the beat isn't predictable
   private landedThisWindow = false;
   private windowOpenedAt = 0;
   private windowDur = 1; // sim-seconds the current window stays open
   inputStatus = $state<'idle' | 'typing' | 'miss'>('idle');
   private missClearAt = 0;
+
+  // ── adaptive difficulty (learns the player) ─────────────────────
+  skill = $state(0); //     0 green → 1 dialled-in; eased from reaction + streak
 
   // ── score economy ───────────────────────────────────────────────
   score = $state(0);
@@ -158,9 +175,13 @@ class GameState {
   get multiplier() {
     return Math.max(1, this.combo);
   }
-  /** Live pendulum speed — escalates with the combo for rising intensity. */
+  /** Live pendulum speed — escalates with the combo AND the learned skill. */
   private get speed() {
-    return BASE_SPEED + Math.min(this.combo, 12) * 0.018;
+    return BASE_SPEED + Math.min(this.combo, 12) * 0.018 + this.skill * 0.5;
+  }
+  /** Difficulty rung 1–5 derived from the learned skill — surfaced on the HUD. */
+  get level() {
+    return 1 + Math.min(4, Math.floor(this.skill * 5));
   }
   /** The portion of the target already typed (for the highlighted ghost text). */
   get typed() {
@@ -215,11 +236,13 @@ class GameState {
     this.landed = 0;
     this.missed = 0;
     this.lives = START_LIVES;
+    this.skill = 0; //         relearn each run: starts gentle, then ramps to you
     this.activeTrick = null;
     this.flash = null;
     this.bail = false;
     this.closeWindow();
     this.armed = true;
+    this.openThresh = OPEN_AT;
     this.timeScale = 1;
   }
 
@@ -245,15 +268,51 @@ class GameState {
     }
   }
 
-  /** Tap a chip (mobile) — lands the trick directly, ignoring the window. */
+  /**
+   * Tap/click a chip — the touch + mouse path. It lands the trick ONLY if it's
+   * the open window's target, on the same clock as typing: tap the lit chip
+   * before the bar empties. A wrong tap is forgiving (just a shake), so touch
+   * play is fair and satisfying instead of a free point. Every target is always
+   * a chip (targets are drawn from the hero set), so this can always succeed.
+   */
   tap(trick: Trick) {
-    if (this.phase === 'ready') this.start();
-    if (this.phase !== 'playing') return;
-    this.land(trick);
+    if (this.phase === 'ready') {
+      this.start();
+      return;
+    }
+    if (this.phase !== 'playing' || !this.windowOpen || !this.target) return;
+    if (trick === this.target) {
+      this.matchLen = this.target.name.length; // fill the ghost word for the land
+      this.land(this.target);
+    } else {
+      this.inputStatus = 'miss'; // wrong chip — quick shake, no penalty
+      this.missClearAt = this.realClock + 0.3;
+    }
   }
 
-  /** Resolve a landed trick: hit-stop + camera kick + bank points. */
+  /**
+   * Swipe-up gesture (touch): commit the open window's lit trick outright — the
+   * no-keyboard, no-aiming path. Same window/clock as tapping or typing.
+   */
+  flick() {
+    if (this.phase === 'ready') {
+      this.start();
+      return;
+    }
+    if (this.phase !== 'playing' || !this.windowOpen || !this.target) return;
+    this.matchLen = this.target.name.length;
+    this.land(this.target);
+  }
+
+  /** Resolve a landed trick: feed the skill model, hit-stop, camera kick, bank points. */
   private land(trick: Trick) {
+    // Learn from this land: how much window was left (time-based) blended with
+    // the running streak (succession). Fast, streaky lands raise skill, which
+    // tightens the next windows and quickens the pace — so it adapts to you.
+    const react = this.windowFrac; // 1 = instant read, 0 = last sliver
+    const sample = Math.min(1, react * 0.78 + (Math.min(this.combo, 10) / 10) * 0.22);
+    this.skill += (sample - this.skill) * SKILL_RISE;
+
     this.activeTrick = trick;
     this.trickStart = this.clock;
     this.combo += 1;
@@ -276,14 +335,15 @@ class GameState {
     this.landedThisWindow = false;
     this.target = this.pickTarget();
     this.windowOpenedAt = this.clock;
-    // Window length tracks the swing time from the lip-climb through the air
-    // back down — slower swings (low combo) give more time to read & type.
-    // Tuned alongside the gentler slow-mo: less time-dilation means less real
-    // reading time per sim-second, so the window is a touch wider to stay fair.
-    // Longer trick names (the deep cuts) earn a little extra time so a 12-letter
-    // word under the clock isn't unfair next to a 5-letter one.
+    // The hang is ADAPTIVE. Start from a fair base, then shave time off as the
+    // learned skill rises (WINDOW_TIGHTEN) — but never below WINDOW_FLOOR, so
+    // the longest names stay landable. Longer names earn a little back. Finally
+    // a ±12% jitter means the exact beat is never predictable run-to-run.
     const nameLen = this.target?.name.length ?? 8;
-    this.windowDur = (2.4 + Math.max(0, nameLen - 9) * 0.18) / this.speed;
+    const lenBonus = Math.max(0, nameLen - 9) * 0.18;
+    const hang = Math.max(WINDOW_FLOOR, WINDOW_BASE - this.skill * WINDOW_TIGHTEN + lenBonus);
+    const jitter = 0.88 + Math.random() * 0.24; // 0.88 → 1.12
+    this.windowDur = (hang * jitter) / this.speed;
     void side;
   }
 
@@ -293,11 +353,21 @@ class GameState {
     this.inputStatus = 'idle';
   }
 
-  /** Choose the next target trick, scaling difficulty with the combo. */
+  /**
+   * Choose the next target — always from the HERO set, so every prompt is a
+   * chip you can tap/click as well as type. The tier ceiling climbs with both
+   * the combo and the learned skill, so dialled-in players get fed the spicy
+   * tricks sooner. Never repeats the last target (keeps it unpredictable).
+   */
   private pickTarget(): Trick {
-    const maxTier = Math.min(3, 1 + Math.floor(this.combo / 4));
-    const pool = TRICKS.filter((t) => t.tier <= maxTier && t !== this.target);
-    return pool[Math.floor(Math.random() * pool.length)] ?? TRICKS[0];
+    const maxTier = Math.min(3, 1 + Math.floor(this.combo / 4) + Math.round(this.skill * 1.4));
+    let pool = HERO_TRICKS.filter((t) => t.tier <= maxTier && t !== this.target);
+    // Once you're dialled in, drop the freebie tier-1 tricks from the mix.
+    if (this.skill > 0.55) {
+      const spicy = pool.filter((t) => t.tier >= 2);
+      if (spicy.length) pool = spicy;
+    }
+    return pool[Math.floor(Math.random() * pool.length)] ?? HERO_TRICKS[0];
   }
 
   /** Nudge the decaying screen-shake impulse (clamped to 1). */
@@ -336,8 +406,13 @@ class GameState {
 
     // Trick-window state machine: arm at the bottom, open on the climb,
     // close on the way back down (a miss if nothing landed).
-    if (absP < 0.25) this.armed = true;
-    if (this.phase === 'playing' && this.armed && !this.windowOpen && outward && absP > OPEN_AT) {
+    // Re-arm at the bottom of the swing, and roll a fresh jittered open-point
+    // so the window never pops at exactly the same spot twice.
+    if (absP < 0.25 && !this.armed) {
+      this.armed = true;
+      this.openThresh = OPEN_AT + (Math.random() - 0.5) * 0.12;
+    }
+    if (this.phase === 'playing' && this.armed && !this.windowOpen && outward && absP > this.openThresh) {
       this.armed = false;
       this.openWindow(Math.sign(phase) || 1);
     }
@@ -386,6 +461,7 @@ class GameState {
 
   /** A blown window: break the combo, bail, lose a life, maybe end the run. */
   private miss() {
+    this.skill = Math.max(0, this.skill - SKILL_DROP); // ease the difficulty back down
     this.combo = 0;
     this.bail = true;
     this.bailClearAt = this.realClock + 1.0;

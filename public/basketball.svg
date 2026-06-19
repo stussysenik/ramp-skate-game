@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- Sphere -->
+  <circle cx="60" cy="60" r="54" fill="#f58426" stroke="#14131a" stroke-width="4"/>
+  <!-- Highlight -->
+  <ellipse cx="42" cy="40" rx="18" ry="12" fill="#ffffff" opacity="0.22"/>
+  <!-- Seam lines -->
+  <g stroke="#14131a" stroke-width="3.5" fill="none" stroke-linecap="round">
+    <!-- vertical -->
+    <line x1="60" y1="6" x2="60" y2="114"/>
+    <!-- horizontal curve -->
+    <path d="M6 60 Q60 44 114 60"/>
+    <path d="M6 60 Q60 76 114 60"/>
+    <!-- side arcs -->
+    <path d="M24 18 Q44 60 24 102"/>
+    <path d="M96 18 Q76 60 96 102"/>
+  </g>
+</svg>

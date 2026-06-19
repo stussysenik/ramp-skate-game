@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120">
+  <!-- Hard offset shadow -->
+  <g transform="translate(6,7)">
+    <text x="14" y="86" font-family="Arial Black, Arial, sans-serif" font-weight="900"
+          font-size="78" letter-spacing="-3" fill="#14131a"
+          transform="scale(0.9,1)">SKATE</text>
+    <text x="300" y="98" font-family="Arial Black, Arial, sans-serif" font-weight="900"
+          font-size="110" fill="#14131a">3</text>
+  </g>
+  <!-- Lime fill with ink outline -->
+  <g fill="#d6fb51" stroke="#14131a" stroke-width="3" stroke-linejoin="round">
+    <text x="14" y="86" font-family="Arial Black, Arial, sans-serif" font-weight="900"
+          font-size="78" letter-spacing="-3"
+          transform="scale(0.9,1)">SKATE</text>
+    <text x="300" y="98" font-family="Arial Black, Arial, sans-serif" font-weight="900"
+          font-size="110">3</text>
+  </g>
+</svg>
