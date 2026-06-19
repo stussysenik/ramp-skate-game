@@ -1,22 +1,22 @@
 # Tasks
 
 ## 1. Engine + conventions (foundation)
-- [ ] 1.1 Confirm `ArcadeRun` base (`run.svelte.ts`) covers phase/timer/combo/board; document the `reset()`/`step()` contract a new event implements
-- [ ] 1.2 Confirm registry descriptor carries `product`; picker renders product tag + double-meaning blurb for every event
-- [ ] 1.3 Add a reusable shot-camera helper/preset (off-axis ¾, foreground subject, framed target opening, fixed-when-target-fixed, shake-on-success) usable by every shot event
-- [ ] 1.4 Add a reusable aim-trajectory helper (guide arc + live drag preview) and a solved-launch helper, shared by shot events
-- [ ] 1.5 Add a reusable focal-position helper (named, real, symmetric spots) for spot-based events
-- [ ] 1.6 Add a reusable product-billboard texture + court/table/pitch branding placement rule (visible, never occluding subject)
-- [ ] 1.7 Verify: `npm run check` + `npm run lint` + `npm run build` green; skate plays byte-for-byte as shipped
+- [x] 1.1 Confirm `ArcadeRun` base (`run.svelte.ts`) covers phase/timer/combo/board; document the `reset()`/`step()` contract a new event implements
+- [x] 1.2 Confirm registry descriptor carries `product`; picker renders product tag + double-meaning blurb for every event
+- [x] 1.3 Add a reusable shot-camera helper/preset (off-axis ¾, foreground subject, framed target opening, fixed-when-target-fixed, shake-on-success) usable by every shot event — `scene/shotCamera.ts`
+- [x] 1.4 Add a reusable aim-trajectory helper (guide arc + live drag preview) and a solved-launch helper, shared by shot events — `game/trajectory.ts` (`sampleParabola` + `solveLaunchSpeed` + `horizFrame`)
+- [x] 1.5 Add a reusable focal-position helper (named, real, symmetric spots) for spot-based events — `game/focalSpots.ts`
+- [x] 1.6 Add a reusable product-billboard texture + court/table/pitch branding placement rule (visible, never occluding subject) — `logoTexture.makeProductBillboard` + scene placement off the subject
+- [x] 1.7 Verify: `npm run check` + `npm run lint` + `npm run build` green; skate plays byte-for-byte as shipped (skate source untouched, verified)
 
 ## 2. Basketball — bring to spec (three-point contest)
-- [ ] 2.1 Replace random spots with recognizable focal spots (free-throw, 3pt wings/corners/top) rotating each shot
-- [ ] 2.2 Real court geometry (key, free-throw line, 3pt arc to NBA-style proportions)
-- [ ] 2.3 Apply the off-axis ¾ camera preset so the arc reads as a parabola and the rim opening is visible; ball in foreground, separate from rim
-- [ ] 2.4 Scoring by spot value (3pt > FT), swish bonus, combo, and a money-ball
-- [ ] 2.5 Keep fixed hoop; verify every spot reachable (solved launch) and aim trajectory drawn
-- [ ] 2.6 Bill Pay signage visible, not occluding; Knicks accent court
-- [ ] 2.7 Verify: makes land from every spot (sim sweep); manual playtest reads as a parabola; board round-trip works
+- [x] 2.1 Replace random spots with recognizable focal spots (free-throw, 3pt wings/corners/top) rotating each shot
+- [x] 2.2 Real court geometry (key, free-throw line, 3pt arc to NBA-style proportions)
+- [x] 2.3 Apply the off-axis ¾ camera preset so the arc reads as a parabola and the rim opening is visible; ball in foreground, separate from rim
+- [x] 2.4 Scoring by spot value (3pt > FT), swish bonus, combo, and a money-ball
+- [x] 2.5 Keep fixed hoop; verify every spot reachable (solved launch) and aim trajectory drawn
+- [x] 2.6 Bill Pay signage visible, not occluding; Knicks accent court
+- [x] 2.7 Verify: makes land from every spot (sim sweep PASS); manual playtest reads as a parabola (straight-on + wing); board round-trip works
 
 ## 3. Billiards — Treasury
 - [ ] 3.1 Fixed table + pockets; cue aim + power with cue line and bank (reflection) path drawn

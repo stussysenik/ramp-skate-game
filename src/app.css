@@ -333,6 +333,18 @@ html, body {
 .hint-arrow:last-child { animation-delay: 0.15s; }
 @keyframes bob { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(2px); } }
 
+/* current shooting spot (basketball): a pill naming the focal position */
+.spot-tag {
+  position: absolute; left: 50%; top: calc(var(--s4) + env(safe-area-inset-top)); transform: translateX(-50%);
+  z-index: var(--z-hud); pointer-events: none;
+  font: var(--fw-bold) 12px/1 var(--font); letter-spacing: var(--track-wide); text-transform: uppercase;
+  color: var(--ink); background: var(--glass); border: 2px solid var(--ink); border-radius: var(--pill);
+  padding: 7px 15px; box-shadow: var(--stk-sm);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: combo-pop var(--t3) var(--ease-spring);
+}
+.spot-tag.money { color: var(--ink); background: #ffcf3a; border-color: var(--ink); }
+
 .chips {
   display: flex; gap: 7px; width: 100%; max-width: 940px;
   overflow-x: auto; padding: 2px 2px 3px; scrollbar-width: none;

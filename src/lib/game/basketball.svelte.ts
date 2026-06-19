@@ -18,6 +18,8 @@
  * one `ArcadeRun` subclass read by both the 3D scene and the HUD.
  */
 import { ArcadeRun } from './run.svelte';
+import { horizFrame, solveLaunchSpeed, sampleParabola, type V3 } from './trajectory';
+import { BBALL_SPOTS, spotForAttempt, type FocalSpot } from './focalSpots';
 
 const RUN_SECONDS = 45;
 const GRAVITY = 24; //         world gravity (units/s²)
@@ -28,24 +30,23 @@ export const RIM_R = 1.3; //    rim inner radius (forgiving, but skill still rea
 /** The hoop is FIXED — physical, bolted to the floor. You shoot from spots. */
 export const HOOP_X = 0;
 export const HOOP_Z = -2;
+const HOOP_GROUND: V3 = { x: HOOP_X, y: 0, z: HOOP_Z }; // rim footprint (for the horizontal solve)
 const SPOT_Y = 1.5; //          ball-release height (the shooter's hands)
 
 const THETA = (56 * Math.PI) / 180; // launch angle (a clean jump-shot arc)
 const TAN = Math.tan(THETA);
 const RISE = RIM_Y - SPOT_Y; //      vertical climb from hands to rim
 const IDEAL_PX = 200; //             upward flick (px) for a perfect-power shot
+const AIM_SPAN = 2.5; //             max lateral aim speed (units/s) at a full sideways drag
 
 export type BallState = 'held' | 'flying' | 'settling';
 
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+export type Vec3 = V3;
 
 export interface Shot {
   kind: 'make' | 'swish' | 'miss';
   gained: number;
+  money?: boolean; //  the make was a money ball (gold feedback)
 }
 
 class Basketball extends ArcadeRun {
@@ -55,6 +56,8 @@ class Basketball extends ArcadeRun {
 
   /** The shooting spot (where the held ball sits). Moves every shot, not the rim. */
   spot = $state<Vec3>({ x: 0, y: SPOT_Y, z: 7 });
+  /** The named focal position this attempt is taken from (free throw / wing / …). */
+  current = $state<FocalSpot>(BBALL_SPOTS[0]);
 
   // The rim is fixed; exposed for the scene to read (never mutated).
   readonly hoopX = HOOP_X;
@@ -90,43 +93,39 @@ class Basketball extends ArcadeRun {
     this.rack();
   }
 
-  /** Horizontal speed that arcs from the current spot to the rim. */
-  private idealVh() {
-    const dz = this.spot.z - HOOP_Z; //  forward distance, spot → fixed rim
-    return Math.sqrt((GRAVITY * dz * dz) / (2 * (dz * TAN - RISE)));
-  }
-
-  /** Solve the launch velocity for a flick, or null if it's too soft to be a shot. */
+  /**
+   * Solve the launch velocity for a flick, or null if it's too soft to be a shot.
+   * The shot is solved along the TRUE spot→rim line (not just the z-axis), so a
+   * corner or wing arcs straight at the rim instead of skewing off-center. Power
+   * scales the solved ideal (under = short, over = long); the sideways drag adds
+   * a lateral aim perpendicular to the firing line.
+   */
   private launchVel(dx: number, dy: number): Vec3 | null {
     const up = Math.max(0, -dy);
     if (up < 16) return null; //  a tap or downward swipe isn't a shot
+    const f = horizFrame(this.spot, HOOP_GROUND);
+    const ideal = solveLaunchSpeed(f.dist, RISE, THETA, GRAVITY);
+    if (ideal === null) return null;
     const power = Math.min(1.22, Math.max(0.74, up / IDEAL_PX)); // 1.0 = perfect
-    const vh = this.idealVh() * power;
-    return { x: (dx / 200) * 6, y: vh * TAN, z: -vh };
-  }
-
-  /** Sample a parabola from the current spot for `n` steps — the visible geometry. */
-  private sampleArc(v: Vec3, n: number): Vec3[] {
-    const pts: Vec3[] = [];
-    let x = this.spot.x, y = this.spot.y, z = this.spot.z, vy = v.y;
-    const dt = 0.06;
-    for (let i = 0; i < n; i++) {
-      pts.push({ x, y, z });
-      x += v.x * dt;
-      z += v.z * dt;
-      y += vy * dt;
-      vy -= GRAVITY * dt;
-      if (y < 0.2 || z < HOOP_Z - 1.2) break;
-    }
-    return pts;
+    const vh = ideal * power;
+    const aim = Math.max(-1, Math.min(1, dx / 200)) * AIM_SPAN;
+    return {
+      x: f.fx * vh + f.px * aim,
+      y: vh * TAN,
+      z: f.fz * vh + f.pz * aim,
+    };
   }
 
   /** The perfect parabola from the spot into the fixed rim (recomputed per spot). */
   private computeGuide() {
-    const vh = this.idealVh();
-    const dz = this.spot.z - HOOP_Z;
-    const vx = (HOOP_X - this.spot.x) / (dz / vh); //  lateral speed to land on centre
-    this.guide = this.sampleArc({ x: vx, y: vh * TAN, z: -vh }, 18);
+    const f = horizFrame(this.spot, HOOP_GROUND);
+    const ideal = solveLaunchSpeed(f.dist, RISE, THETA, GRAVITY);
+    if (ideal === null) {
+      this.guide = [];
+      return;
+    }
+    const vel: Vec3 = { x: f.fx * ideal, y: ideal * TAN, z: f.fz * ideal };
+    this.guide = sampleParabola(this.spot, vel, GRAVITY, 20, { floor: 0.2, stopZ: HOOP_Z - 1.2 });
   }
 
   // ── aim lifecycle (pointer down → move → up in the HUD) ──────────
@@ -136,7 +135,7 @@ class Basketball extends ArcadeRun {
   aimMove(dx: number, dy: number) {
     if (!this.aiming) return;
     const v = this.launchVel(dx, dy);
-    this.preview = v ? this.sampleArc(v, 16) : [];
+    this.preview = v ? sampleParabola(this.spot, v, GRAVITY, 18, { floor: 0.2, stopZ: HOOP_Z - 1.2 }) : [];
   }
   aimEnd(dx: number, dy: number) {
     this.aiming = false;
@@ -208,10 +207,13 @@ class Basketball extends ArcadeRun {
 
   private resolveMake(distFromCenter: number) {
     const swish = !this.touchedRim && distFromCenter < RIM_R * 0.55;
-    const gained = this.bank(2 + (swish ? 1 : 0));
-    this.feedback = { kind: swish ? 'swish' : 'make', gained };
+    const spot = this.current;
+    // Spot value (deep threes > free throw) + swish bonus + money-ball bonus.
+    const points = spot.value + (swish ? 1 : 0) + (spot.money ? 2 : 0);
+    const gained = this.bank(points);
+    this.feedback = { kind: swish ? 'swish' : 'make', gained, money: spot.money };
     this.feedbackClearAt = this.realClock + 1.2;
-    this.shake = Math.min(1, this.shake + (swish ? 0.9 : 0.6));
+    this.shake = Math.min(1, this.shake + (swish ? 0.9 : 0.6) + (spot.money ? 0.2 : 0));
     this.makes += 1;
     // drop straight through the net for a clean visual
     this.vel = { x: 0, y: -3, z: 0 };
@@ -228,19 +230,14 @@ class Basketball extends ArcadeRun {
   }
 
   /**
-   * Pick the next shooting spot. The first shot of a run is a straight-on gimme
-   * so you find the feel; after that the spot ranges wider (angle) and deeper
-   * (distance) as your make count climbs, so the run keeps tightening.
+   * Pick the next shooting spot. Attempts rotate through the three-point-contest
+   * lap (free throw → corner → wing → top/money → wing → corner) against the
+   * fixed rim, so each shot is a recognizable position — the difficulty is the
+   * angle and value of the spot, never a moved hoop.
    */
   private placeSpot() {
-    if (this.shotsTaken === 0) {
-      this.spot = { x: 0, y: SPOT_Y, z: 7 };
-    } else {
-      const t = Math.min(1, this.makes / 14); //              difficulty ramp 0→1
-      const xr = 1.0 + t * 2.6; //                            ±1.0 → ±3.6 angle
-      const z = 6.5 + Math.random() * (1.5 + t * 3.0); //     6.5 → up to ~11 deep
-      this.spot = { x: (Math.random() * 2 - 1) * xr, y: SPOT_Y, z };
-    }
+    this.current = spotForAttempt(this.shotsTaken);
+    this.spot = { x: this.current.x, y: SPOT_Y, z: this.current.z };
     this.computeGuide();
   }
 

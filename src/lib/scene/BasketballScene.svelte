@@ -14,7 +14,9 @@
    */
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
-  import { bball, BALL_R, RIM_Y, RIM_R } from '../game/basketball.svelte';
+  import { bball, BALL_R, RIM_Y, RIM_R, HOOP_Z } from '../game/basketball.svelte';
+  import { ARC_R } from '../game/focalSpots';
+  import { BASKETBALL_SHOT_CAM, applyCameraShake } from './shotCamera';
   import { makeProductBillboard, makeBillboardTexture, makeBasketballTexture } from './logoTexture';
 
   const boardTex = makeBillboardTexture(); //          ramp wordmark on the backboard
@@ -23,10 +25,18 @@
 
   const ORANGE = '#f58426'; // Knicks orange — rim + court lines
   const BLUE = '#1d6fb8'; //   royal blue — court accent
+  const LINE = '#f4f1e8'; //   painted court lines (warm white)
+
+  // NBA-style half-court proportions (world units), built around the fixed rim.
+  const LANE_HW = 2.45; //              half-width of the key / lane
+  const FT_Z = 7; //                    free-throw line (also the FT focal spot)
+  const BASE_Z = HOOP_Z - 0.5; //       baseline, just behind the rim
+  const LANE_MID = (BASE_Z + FT_Z) / 2; // lane centre (for the fill + side lines)
+  const LANE_LEN = FT_Z - BASE_Z;
 
   let cam = $state<THREE.PerspectiveCamera>();
   let ballSpin = $state<THREE.Group>();
-  const lookAt = new THREE.Vector3(0, 4, -1);
+  const lookAt = new THREE.Vector3(...BASKETBALL_SHOT_CAM.lookAt);
   let spin = 0; //  ball roll accumulator while it flies
   let flow = $state(0); // animates the guide trail so it reads as a live, moving arc
 
@@ -50,22 +60,21 @@
     }
 
     if (!cam) return;
-    // Fixed elevated 3/4 broadcast camera. The hoop never moves (it's bolted
-    // down), so the camera stays put too — the shot reads as a real parabola and
-    // you see the ball drop *through* the ring. Only a make adds a shake kick.
+    // Off-axis ¾ shot camera (shotCamera preset): elevated AND offset laterally
+    // off the firing axis, so the arc reads as a parabola and you see the ball
+    // drop *through* the ring. The hoop is bolted down, so the camera is fixed —
+    // only a make adds a brief decaying shake kick.
     cam.lookAt(lookAt);
-    const sh = bball.shake;
-    if (sh > 0.001) {
-      const k = sh * sh;
-      const rt = bball.realClock;
-      cam.rotation.z += Math.sin(rt * 90) * k * 0.04;
-      cam.rotation.x += Math.sin(rt * 67 + 1.3) * k * 0.03;
-      cam.rotation.y += Math.cos(rt * 78) * k * 0.025;
-    }
+    applyCameraShake(cam, bball.shake, bball.realClock);
   });
 </script>
 
-<T.PerspectiveCamera bind:ref={cam} makeDefault fov={54} position={[6.5, 6.6, 15]} />
+<T.PerspectiveCamera
+  bind:ref={cam}
+  makeDefault
+  fov={BASKETBALL_SHOT_CAM.fov}
+  position={BASKETBALL_SHOT_CAM.position}
+/>
 
 <!-- Bright, sunny arena light to match the skate event's poster-paint look. -->
 <T.Color attach="background" args={['#dfeaff']} />
@@ -95,14 +104,41 @@
   <T.PlaneGeometry args={[60, 60]} />
   <T.MeshStandardMaterial color="#d7a86a" roughness={0.92} />
 </T.Mesh>
-<!-- baseline + half-court accents (Knicks orange / blue) -->
-<T.Mesh position={[0, 0.02, -2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-  <T.PlaneGeometry args={[18, 0.3]} />
+<!-- ── NBA-style half-court markings: key, free-throw line/circle, 3pt arc ──── -->
+<!-- painted lane (the key), royal-blue tinted -->
+<T.Mesh position={[0, 0.013, LANE_MID]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+  <T.PlaneGeometry args={[LANE_HW * 2, LANE_LEN]} />
+  <T.MeshStandardMaterial color={BLUE} transparent opacity={0.16} roughness={1} />
+</T.Mesh>
+<!-- lane side lines -->
+<T.Mesh position={[-LANE_HW, 0.02, LANE_MID]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.PlaneGeometry args={[0.12, LANE_LEN]} />
+  <T.MeshStandardMaterial color={LINE} roughness={1} />
+</T.Mesh>
+<T.Mesh position={[LANE_HW, 0.02, LANE_MID]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.PlaneGeometry args={[0.12, LANE_LEN]} />
+  <T.MeshStandardMaterial color={LINE} roughness={1} />
+</T.Mesh>
+<!-- free-throw line -->
+<T.Mesh position={[0, 0.02, FT_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.PlaneGeometry args={[LANE_HW * 2, 0.12]} />
+  <T.MeshStandardMaterial color={LINE} roughness={1} />
+</T.Mesh>
+<!-- free-throw circle -->
+<T.Mesh position={[0, 0.02, FT_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.RingGeometry args={[LANE_HW - 0.12, LANE_HW, 48]} />
+  <T.MeshStandardMaterial color={LINE} roughness={1} side={THREE.DoubleSide} />
+</T.Mesh>
+<!-- baseline (connects the arc ends behind the rim) -->
+<T.Mesh position={[0, 0.02, BASE_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.PlaneGeometry args={[ARC_R * 2, 0.14]} />
   <T.MeshStandardMaterial color={ORANGE} roughness={1} />
 </T.Mesh>
-<T.Mesh position={[0, 0.02, 6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-  <T.PlaneGeometry args={[26, 0.3]} />
-  <T.MeshStandardMaterial color={BLUE} roughness={1} />
+<!-- three-point arc: a front semicircle of radius ARC_R centred on the rim, so
+     the corner/wing/top focal spots sit exactly on it -->
+<T.Mesh position={[0, 0.02, HOOP_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.RingGeometry args={[ARC_R - 0.1, ARC_R + 0.1, 96, 1, Math.PI, Math.PI]} />
+  <T.MeshStandardMaterial color={ORANGE} roughness={1} side={THREE.DoubleSide} />
 </T.Mesh>
 
 <!-- ── the hoop assembly — fixed in place, bolted to the floor ───────────── -->
@@ -172,17 +208,18 @@
   <T.PlaneGeometry args={[15, 5.6]} />
   <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} />
 </T.Mesh>
-<!-- center-court floor logo — the sponsor read everyone sees ─────────────── -->
-<T.Mesh position={[0, 0.03, 3]} rotation={[-Math.PI / 2, 0, 0]}>
-  <T.PlaneGeometry args={[9, 3.4]} />
-  <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} opacity={0.92} />
+<!-- floor sponsor read, on the apron BEHIND the baseline so it never sits under
+     the ball or the aim arc (branding visible, subject never occluded) -->
+<T.Mesh position={[0, 0.03, BASE_Z - 3.4]} rotation={[-Math.PI / 2, 0, 0]}>
+  <T.PlaneGeometry args={[8, 2.6]} />
+  <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} opacity={0.9} />
 </T.Mesh>
-<!-- side courtside boards for arena depth -->
-<T.Mesh position={[-10, 1.7, -6]} rotation={[0, 0.6, 0]}>
+<!-- side courtside boards for arena depth (off the wings, clear of the lane) -->
+<T.Mesh position={[-13, 1.7, -4]} rotation={[0, 0.6, 0]}>
   <T.PlaneGeometry args={[9, 2.9]} />
   <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} />
 </T.Mesh>
-<T.Mesh position={[10, 1.7, -6]} rotation={[0, -0.6, 0]}>
+<T.Mesh position={[13, 1.7, -4]} rotation={[0, -0.6, 0]}>
   <T.PlaneGeometry args={[9, 2.9]} />
   <T.MeshBasicMaterial map={adTex} transparent toneMapped={false} />
 </T.Mesh>

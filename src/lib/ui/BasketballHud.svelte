@@ -122,8 +122,8 @@
     {#if bball.feedback.kind === 'miss'}
       <div class="bail">miss</div>
     {:else}
-      <div class="flash" style:--c={bball.feedback.kind === 'swish' ? 'var(--lime)' : '#f58426'}>
-        <div class="flash-name">{bball.feedback.kind === 'swish' ? 'swish!' : 'bucket'}</div>
+      <div class="flash" style:--c={bball.feedback.money ? '#ffcf3a' : bball.feedback.kind === 'swish' ? 'var(--lime)' : '#f58426'}>
+        <div class="flash-name">{bball.feedback.money ? 'money!' : bball.feedback.kind === 'swish' ? 'swish!' : 'bucket'}</div>
         <div class="flash-pts">+{bball.feedback.gained.toLocaleString('en-US')}</div>
       </div>
     {/if}
@@ -189,8 +189,13 @@
   </div>
 {/if}
 
-<!-- ── playing helper: how to shoot ─────────────────────────────────────── -->
+<!-- ── playing helper: current spot + how to shoot ──────────────────────── -->
 {#if bball.phase === 'playing'}
+  {#if bball.ballState === 'held'}
+    <div class="spot-tag" class:money={bball.current.money}>
+      {bball.current.money ? '★ money ball' : bball.current.label}
+    </div>
+  {/if}
   <footer class="dock hoops-dock">
     <div class="hint">
       <span class="hint-arrow" aria-hidden="true">▴</span>
