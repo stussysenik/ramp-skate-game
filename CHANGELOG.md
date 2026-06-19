@@ -1,3 +1,10 @@
+## [1.4.1](https://github.com/stussysenik/ramp-skate-game/compare/v1.4.0...v1.4.1) (2026-06-19)
+
+
+### Bug Fixes
+
+* **deploy:** SPA rewrite so /skate + /hoops deep-link (were 404ing) ([51e795d](https://github.com/stussysenik/ramp-skate-game/commit/51e795dc552a340db8ef555e8f8e19b91a099eb9))
+
 # [1.4.0](https://github.com/stussysenik/ramp-skate-game/compare/v1.3.0...v1.4.0) (2026-06-19)
 
 
