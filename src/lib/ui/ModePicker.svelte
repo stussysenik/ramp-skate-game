@@ -28,18 +28,22 @@
     <div class="picker-grid">
       {#each MODES as mode (mode.id)}
         <button class="tile" style:--c={mode.accent} onclick={() => onpick(mode)}>
-          <span class="tile-product">{mode.product}</span>
-          <span class="tile-name">{mode.label}</span>
-          <span class="tile-blurb">{mode.blurb}</span>
-          <span class="tile-go" aria-hidden="true">play ›</span>
+          <span class="tile-chip" aria-hidden="true">{mode.glyph}</span>
+          <span class="tile-body">
+            <span class="tile-name">{mode.label}</span>
+            <span class="tile-product">{mode.product}</span>
+          </span>
+          <span class="tile-go" aria-hidden="true">→</span>
         </button>
       {/each}
 
       {#each UPCOMING as event (event.label)}
         <div class="tile locked" style:--c={event.accent} aria-disabled="true">
-          <span class="tile-product">{event.product}</span>
-          <span class="tile-name">{event.label}</span>
-          <span class="tile-blurb">{event.blurb}</span>
+          <span class="tile-chip" aria-hidden="true">{event.glyph}</span>
+          <span class="tile-body">
+            <span class="tile-name">{event.label}</span>
+            <span class="tile-product">{event.product}</span>
+          </span>
           <span class="tile-soon">{OLYMPICS.soon}</span>
         </div>
       {/each}

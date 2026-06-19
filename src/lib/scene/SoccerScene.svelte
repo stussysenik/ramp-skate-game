@@ -12,7 +12,7 @@
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
   import { soccer, BALL_R, GOAL_Z, GOAL_HW, GOAL_H } from '../game/soccer.svelte';
-  import { SOCCER_SHOT_CAM, applyCameraShake } from './shotCamera';
+  import { SOCCER_SHOT_CAM, applyCameraShake, frameShotCam } from './shotCamera';
   import { makeProductBillboard } from './logoTexture';
 
   const adTex = makeProductBillboard('travel', '#1d6fb8'); // Travel blue
@@ -21,7 +21,10 @@
   const POST = '#fbfbf7';
 
   let cam = $state<THREE.PerspectiveCamera>();
-  const lookAt = new THREE.Vector3(...SOCCER_SHOT_CAM.lookAt);
+  let vw = $state(1280);
+  let vh = $state(720);
+  const shotCam = $derived(frameShotCam(SOCCER_SHOT_CAM, { width: vw, height: vh }));
+  const lookAt = $derived(new THREE.Vector3(...shotCam.lookAt));
   let flow = $state(0);
 
   useTask((delta) => {
@@ -38,7 +41,9 @@
   }
 </script>
 
-<T.PerspectiveCamera bind:ref={cam} makeDefault fov={SOCCER_SHOT_CAM.fov} position={SOCCER_SHOT_CAM.position} />
+<svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
+
+<T.PerspectiveCamera bind:ref={cam} makeDefault fov={shotCam.fov} position={shotCam.position} />
 
 <T.Color attach="background" args={['#dfeaff']} />
 <T.FogExp2 attach="fog" args={['#e7f0ff', 0.008]} />

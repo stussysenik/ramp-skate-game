@@ -43,7 +43,22 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && e.target.classList.contains('hidden-input')) return;
-    if (soccer.phase === 'playing') return;
+    if (soccer.phase === 'playing') {
+      if (e.repeat) return;
+      const kicks: Record<string, [number, number]> = {
+        ArrowLeft: [-105, -190],
+        ArrowRight: [105, -190],
+        ArrowUp: [0, -210],
+        ArrowDown: [0, -150],
+        ' ': [65, -190],
+        Enter: [65, -190],
+      };
+      const kick = kicks[e.key];
+      if (!kick) return;
+      e.preventDefault();
+      soccer.kick(kick[0], kick[1]);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Backspace' || e.key === ' ' || e.key.length === 1) {
       e.preventDefault();
       soccer.key(e.key);
@@ -165,7 +180,7 @@
   <footer class="dock hoops-dock">
     <div class="hint">
       <span class="hint-arrow" aria-hidden="true">▴</span>
-      <span class="hint-text">drag up for power · sideways to bend · release to strike</span>
+      <span class="hint-text">drag up to bend · release to strike · arrows/space work too</span>
       <span class="hint-arrow" aria-hidden="true">▴</span>
     </div>
   </footer>

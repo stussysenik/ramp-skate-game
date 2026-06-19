@@ -19,9 +19,12 @@
   import Branding from './Branding.svelte';
 
   let cam = $state<THREE.PerspectiveCamera>();
+  let vw = $state(1280);
+  let vh = $state(720);
   const camPos = new THREE.Vector3(0, 8, 26);
   const look = new THREE.Vector3(0, 5, 0);
   const desired = new THREE.Vector3();
+  const compactFrame = $derived(Math.max(0, Math.min(1, ((vh / Math.max(1, vw)) - 1.05) / 0.75)));
 
   // Critically-damped smoothing toward a moving target.
   function damp(current: THREE.Vector3, goal: THREE.Vector3, lambda: number, dt: number) {
@@ -38,16 +41,20 @@
 
     // Broadcast chase: follow the skater the way it's heading so you ride
     // along, but stay pulled back enough to keep the whole bowl in frame.
-    desired.set(x * 0.42 + facing * 2.2 + Math.sin(t * 0.4) * 1.4, 9.2 + y * 0.26, 31);
+    desired.set(
+      x * (0.42 - compactFrame * 0.1) + facing * 2.2 + Math.sin(t * 0.4) * 1.4,
+      9.2 + compactFrame * 1.4 + y * 0.26,
+      31 + compactFrame * 7
+    );
     damp(camPos, desired, 4.5, dt);
     cam.position.copy(camPos);
 
-    look.set(x * 0.34 + facing * 1.0, 5.2 + y * 0.32, 0);
+    look.set(x * (0.34 - compactFrame * 0.08) + facing * 1.0, 5.2 + compactFrame * 0.5 + y * 0.32, 0);
     cam.lookAt(look);
 
     // Gentle speed-reactive FOV punch during the air, plus a little lens
     // breathing as we sink into slow-mo, for a touch more drama.
-    const targetFov = (airing ? 48 : 45) + game.slowmo * 2.5;
+    const targetFov = (airing ? 48 : 45) + compactFrame * 6 + game.slowmo * 2.5;
     cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-5 * dt));
     // Whisper of bank into the turn.
     cam.rotation.z += (facing * -0.025 - cam.rotation.z) * (1 - Math.exp(-4 * dt));
@@ -65,6 +72,8 @@
     cam.updateProjectionMatrix();
   });
 </script>
+
+<svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
 
 <T.PerspectiveCamera bind:ref={cam} makeDefault fov={45} position={[0, 9, 31]} />
 

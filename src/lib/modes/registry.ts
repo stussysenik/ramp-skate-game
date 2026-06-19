@@ -24,11 +24,13 @@ export interface GameMode {
   id: string;
   /** Picker tile title. */
   label: string;
-  /** One line of show-don't-tell copy under the title. */
-  blurb: string;
   /** The Ramp product this event advertises (small tile tag). */
   product: string;
-  /** Tile accent (left edge / hover) — a CSS colour. */
+  /** Single glyph shown in the tile's colour chip — instant recognition. */
+  glyph: string;
+  /** Tile accent — a CSS colour. One coherent OKLCH family (see below): each
+   *  mode keeps its identity hue at a shared lightness/chroma so the lineup
+   *  reads as a designed set, not five unrelated colours. */
   accent: string;
   /** Lazy Threlte scene, mounted inside the shared `<Canvas>` once loaded. */
   Scene: Loader;
@@ -40,45 +42,45 @@ export const MODES: GameMode[] = [
   {
     id: 'skate',
     label: 'Skate',
-    blurb: 'ride the lip, flick the trick, bank the air',
     product: 'time is money',
-    accent: 'var(--lime)',
+    glyph: '🛹',
+    accent: 'oklch(66% 0.17 132)',
     Scene: () => import('../scene/Scene.svelte'),
     Hud: () => import('../ui/Hud.svelte'),
   },
   {
     id: 'basketball',
     label: 'Basketball',
-    blurb: 'nothing but net — every bill paid clean',
     product: 'ramp bill pay',
-    accent: '#f58426',
+    glyph: '🏀',
+    accent: 'oklch(66% 0.17 52)',
     Scene: () => import('../scene/BasketballScene.svelte'),
     Hud: () => import('../ui/BasketballHud.svelte'),
   },
   {
     id: 'billiards',
     label: 'Billiards',
-    blurb: 'read the angle, bank the shot, stack the yield',
     product: 'ramp treasury',
-    accent: '#1f7a4d',
+    glyph: '🎱',
+    accent: 'oklch(62% 0.12 168)',
     Scene: () => import('../scene/BilliardsScene.svelte'),
     Hud: () => import('../ui/BilliardsHud.svelte'),
   },
   {
     id: 'soccer',
     label: 'Soccer',
-    blurb: 'bend it past borders, expensed on landing',
     product: 'ramp travel',
-    accent: '#1d6fb8',
+    glyph: '⚽',
+    accent: 'oklch(58% 0.15 250)',
     Scene: () => import('../scene/SoccerScene.svelte'),
     Hud: () => import('../ui/SoccerHud.svelte'),
   },
   {
     id: 'pingpong',
     label: 'Ping Pong',
-    blurb: 'trade the rally, catch every point',
     product: 'ramp expense',
-    accent: 'var(--pink)',
+    glyph: '🏓',
+    accent: 'oklch(64% 0.20 354)',
     Scene: () => import('../scene/PingPongScene.svelte'),
     Hud: () => import('../ui/PingPongHud.svelte'),
   },
@@ -91,8 +93,8 @@ export const MODES: GameMode[] = [
  */
 export interface UpcomingMode {
   label: string;
-  blurb: string;
   product: string;
+  glyph: string;
   accent: string;
 }
 

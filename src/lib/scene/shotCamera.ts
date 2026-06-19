@@ -23,6 +23,11 @@ export interface ShotCamPreset {
   fov: number;
 }
 
+export interface ShotCamViewport {
+  width: number;
+  height: number;
+}
+
 /**
  * Basketball: shooter in the lower foreground, rim framed beyond, camera offset
  * to the right and up so a straight-on shot still curves on screen and you see
@@ -64,6 +69,37 @@ export const PINGPONG_SHOT_CAM: ShotCamPreset = {
   lookAt: [0, 0.6, -2],
   fov: 54,
 };
+
+const BASE_ASPECT = 16 / 9;
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+/**
+ * Portrait phones compress horizontal FOV enough to crop fixed-target games.
+ * Keep each preset's authored angle, then back up and widen only as the viewport
+ * gets narrow or physically short.
+ */
+export function frameShotCam(preset: ShotCamPreset, viewport: ShotCamViewport): ShotCamPreset {
+  const width = Math.max(1, viewport.width || 1);
+  const height = Math.max(1, viewport.height || 1);
+  const aspect = width / height;
+  const narrow = clamp01((BASE_ASPECT - aspect) / 1.1);
+  const short = clamp01((650 - height) / 260);
+  const pullback = 1 + narrow * 0.36 + short * 0.1;
+  const lift = 1 + narrow * 0.1;
+  return {
+    position: [
+      preset.position[0] * pullback,
+      preset.position[1] * lift,
+      preset.position[2] * pullback,
+    ],
+    lookAt: [
+      preset.lookAt[0],
+      preset.lookAt[1] + narrow * 0.18,
+      preset.lookAt[2],
+    ],
+    fov: preset.fov + narrow * 12 + short * 3,
+  };
+}
 
 /**
  * The only camera motion for a fixed target: a short decaying shake kick on a

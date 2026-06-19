@@ -43,7 +43,24 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && e.target.classList.contains('hidden-input')) return;
-    if (billiards.phase === 'playing') return;
+    if (billiards.phase === 'playing') {
+      if (e.repeat) return;
+      const shots: Record<string, [number, number]> = {
+        ArrowLeft: [-110, -190],
+        ArrowRight: [110, -190],
+        ArrowUp: [0, -220],
+        ArrowDown: [0, -145],
+        ' ': [0, -190],
+        Enter: [0, -190],
+      };
+      const shot = shots[e.key];
+      if (!shot) return;
+      e.preventDefault();
+      billiards.aimStart();
+      billiards.aimMove(shot[0], shot[1]);
+      billiards.aimEnd();
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Backspace' || e.key === ' ' || e.key.length === 1) {
       e.preventDefault();
       billiards.key(e.key);
@@ -166,7 +183,7 @@
   <footer class="dock hoops-dock">
     <div class="hint">
       <span class="hint-arrow" aria-hidden="true">▴</span>
-      <span class="hint-text">drag to aim · longer = harder · follow the bank line</span>
+      <span class="hint-text">drag to aim · longer = harder · arrows/space work too</span>
       <span class="hint-arrow" aria-hidden="true">▴</span>
     </div>
   </footer>

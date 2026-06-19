@@ -49,7 +49,22 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && e.target.classList.contains('hidden-input')) return;
-    if (bball.phase === 'playing') return; // playing is flick-only
+    if (bball.phase === 'playing') {
+      if (e.repeat) return;
+      const shots: Record<string, [number, number]> = {
+        ArrowLeft: [-90, -185],
+        ArrowRight: [90, -185],
+        ArrowUp: [0, -205],
+        ArrowDown: [0, -150],
+        ' ': [0, -185],
+        Enter: [0, -185],
+      };
+      const shot = shots[e.key];
+      if (!shot) return;
+      e.preventDefault();
+      bball.shoot(shot[0], shot[1]);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Backspace' || e.key === ' ' || e.key.length === 1) {
       e.preventDefault();
       bball.key(e.key);
@@ -199,7 +214,7 @@
   <footer class="dock hoops-dock">
     <div class="hint">
       <span class="hint-arrow" aria-hidden="true">▴</span>
-      <span class="hint-text">drag to aim the arc · release to shoot · follow the line</span>
+      <span class="hint-text">drag to aim · release to shoot · arrows/space work too</span>
       <span class="hint-arrow" aria-hidden="true">▴</span>
     </div>
   </footer>

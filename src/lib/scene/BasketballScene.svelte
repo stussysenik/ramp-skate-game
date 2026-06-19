@@ -16,7 +16,7 @@
   import * as THREE from 'three';
   import { bball, BALL_R, RIM_Y, RIM_R, HOOP_Z } from '../game/basketball.svelte';
   import { ARC_R } from '../game/focalSpots';
-  import { BASKETBALL_SHOT_CAM, applyCameraShake } from './shotCamera';
+  import { BASKETBALL_SHOT_CAM, applyCameraShake, frameShotCam } from './shotCamera';
   import { makeProductBillboard, makeBillboardTexture, makeBasketballTexture } from './logoTexture';
 
   const boardTex = makeBillboardTexture(); //          ramp wordmark on the backboard
@@ -35,8 +35,11 @@
   const LANE_LEN = FT_Z - BASE_Z;
 
   let cam = $state<THREE.PerspectiveCamera>();
+  let vw = $state(1280);
+  let vh = $state(720);
+  const shotCam = $derived(frameShotCam(BASKETBALL_SHOT_CAM, { width: vw, height: vh }));
   let ballSpin = $state<THREE.Group>();
-  const lookAt = new THREE.Vector3(...BASKETBALL_SHOT_CAM.lookAt);
+  const lookAt = $derived(new THREE.Vector3(...shotCam.lookAt));
   let spin = 0; //  ball roll accumulator while it flies
   let flow = $state(0); // animates the guide trail so it reads as a live, moving arc
 
@@ -69,11 +72,13 @@
   });
 </script>
 
+<svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
+
 <T.PerspectiveCamera
   bind:ref={cam}
   makeDefault
-  fov={BASKETBALL_SHOT_CAM.fov}
-  position={BASKETBALL_SHOT_CAM.position}
+  fov={shotCam.fov}
+  position={shotCam.position}
 />
 
 <!-- Bright, sunny arena light to match the skate event's poster-paint look. -->

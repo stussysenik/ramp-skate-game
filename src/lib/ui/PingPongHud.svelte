@@ -43,7 +43,22 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && e.target.classList.contains('hidden-input')) return;
-    if (pingpong.phase === 'playing') return;
+    if (pingpong.phase === 'playing') {
+      if (e.repeat) return;
+      const returns: Record<string, [number, number]> = {
+        ArrowLeft: [-95, -70],
+        ArrowRight: [95, -70],
+        ArrowUp: [0, -150],
+        ArrowDown: [0, -45],
+        ' ': [0, -120],
+        Enter: [0, -120],
+      };
+      const shot = returns[e.key];
+      if (!shot) return;
+      e.preventDefault();
+      pingpong.hit(shot[0], shot[1]);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Backspace' || e.key === ' ' || e.key.length === 1) {
       e.preventDefault();
       pingpong.key(e.key);
@@ -162,7 +177,7 @@
   <footer class="dock hoops-dock">
     <div class="hint">
       <span class="hint-arrow" aria-hidden="true">▴</span>
-      <span class="hint-text">flick when it's on your side · sideways to place · smash the gold ball</span>
+      <span class="hint-text">flick on your side · place it sideways · arrows/space work too</span>
       <span class="hint-arrow" aria-hidden="true">▴</span>
     </div>
   </footer>
