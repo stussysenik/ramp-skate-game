@@ -205,7 +205,12 @@ class HoopsState {
   private launchVel(dx: number, dy: number): Vec3 | null {
     const up = Math.max(0, -dy);
     if (up < 16) return null; //  a tap or downward swipe isn't a shot
-    const power = Math.min(1.22, Math.max(0.74, up / IDEAL_PX)); // 1.0 = perfect
+    // Messenger-forgiving power: the flick magnitude only NUDGES around the
+    // solved-perfect speed (gain < 1 compresses), so most honest flicks land
+    // near-centre and the skill lives in aim + leading the drift, not in
+    // gauging exact strength. The live preview still shows any over/undershoot.
+    const ratio = up / IDEAL_PX; // 1.0 = the textbook flick
+    const power = Math.min(1.2, Math.max(0.8, 1 + (ratio - 1) * 0.5));
     const vh = this.idealVh() * power;
     return { x: (dx / 200) * 6, y: vh * TAN, z: -vh };
   }
@@ -320,18 +325,23 @@ class HoopsState {
 
     if (!checkRim || this.vel.y >= 0) return; //  only score on the way down
     if (prevY > RIM_Y && this.ball.y <= RIM_Y) {
-      const d = Math.hypot(this.ball.x - this.hoopX, this.ball.z - this.hoopZ);
-      if (d <= RIM_R) {
-        this.resolveMake(d);
-      } else if (d <= RIM_R + BALL_R + 0.25) {
+      // Elliptical catch: HONEST in x (lateral aim is the skill) but FORGIVING
+      // in z (power is hard to gauge by feel, and the live preview already shows
+      // over/undershoot) — so a well-aimed flick with roughly-right power drops.
+      const ex = (this.ball.x - this.hoopX) / RIM_R;
+      const ez = (this.ball.z - this.hoopZ) / (RIM_R * 2.0);
+      const norm = Math.hypot(ex, ez); // 0 = dead centre, 1 = on the rim
+      if (norm <= 1) {
+        this.resolveMake(norm);
+      } else if (norm <= 1.6) {
         this.touchedRim = true; //  clipped iron — still live, but no swish
         this.shake = Math.min(1, this.shake + 0.18);
       }
     }
   }
 
-  private resolveMake(distFromCenter: number) {
-    const swish = !this.touchedRim && distFromCenter < RIM_R * 0.55;
+  private resolveMake(norm: number) {
+    const swish = !this.touchedRim && norm < 0.5;
     this.makes += 1;
     this.combo += 1;
 
@@ -350,19 +360,21 @@ class HoopsState {
     this.shake = Math.min(1, this.shake + (swish ? 0.5 : 0.32));
     this.makeCam = 1;
 
-    // drop straight through the net for a clean visual, then re-rack
+    // drop straight through the net for a clean visual, then re-rack FAST — the
+    // next ball keeps coming so the run stays a mindless, get-lost-in-it rhythm.
     this.vel = { x: 0, y: -3, z: 0 };
     this.ballState = 'settling';
-    this.rerackAt = this.realClock + 0.5;
+    this.rerackAt = this.realClock + 0.32;
   }
 
   private resolveMiss() {
     this.combo = 0;
     this.skill = Math.max(0, this.skill - SKILL_DROP);
     this.flash = { text: 'miss', pts: 0, swish: false };
-    this.flashClearAt = this.realClock + 0.8;
+    this.flashClearAt = this.realClock + 0.7;
+    // Keep it coming: a quick reload so a miss never stalls the flow.
     this.ballState = 'settling';
-    this.rerackAt = this.realClock + 0.45;
+    this.rerackAt = this.realClock + 0.28;
   }
 
   /**
