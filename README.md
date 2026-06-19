@@ -3,6 +3,8 @@
 **[▶ Play it live → ramp-skate-game.vercel.app](https://ramp-skate-game.vercel.app)**
 &nbsp;·&nbsp; deep-links: [`/skate`](https://ramp-skate-game.vercel.app/skate) &nbsp;·&nbsp; [`/hoops`](https://ramp-skate-game.vercel.app/hoops)
 
+[![Ramp Pocket Arcade](docs/shots/home.png)](https://ramp-skate-game.vercel.app)
+
 > Lightweight **finance games** built on the timeless primitives — **probability, timing, completion.**
 > Factorio-deep in concept, pocket-light in play. A creative-producer audition piece for **Ramp** by stüssy senik — built with Svelte 5 + Three.js.
 
