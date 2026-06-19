@@ -349,7 +349,20 @@ html, body {
 .chip:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .chip.armed { background: var(--c); transform: translateY(-2px); box-shadow: var(--stk); }
 .chip-name { font-weight: var(--fw-bold); font-size: 13px; white-space: nowrap; }
+.chip-meta { display: inline-flex; align-items: center; gap: 6px; }
+.chip-flick {
+  font-size: 12px; font-weight: var(--fw); line-height: 1; color: var(--c);
+  -webkit-text-stroke: 0.6px var(--ink);
+}
 .chip-pts { font-size: 10px; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; opacity: 0.6; }
+
+/* full-deck flick capture: swipe anywhere to pop a trick. Sits BELOW the dock,
+   prompt and top bar (z-hud 10) so a real button tap always wins; it only ever
+   receives swipes on the open field. */
+.flick-field {
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: auto; touch-action: none; background: transparent;
+}
 
 .hidden-input {
   position: absolute; bottom: 0; left: 50%; width: 1px; height: 1px;

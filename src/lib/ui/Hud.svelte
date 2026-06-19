@@ -18,6 +18,7 @@
   import { cubicOut } from 'svelte/easing';
   import { game } from '../game/store.svelte';
   import { HERO_TRICKS } from '../game/tricks';
+  import { GLYPH_FOR_TRICK, resolveFlick } from '../game/gestures';
   import { COPY, CREDIT, LINKS } from './marketing';
   import RampLogo from './RampLogo.svelte';
 
@@ -54,6 +55,22 @@
     }
     if (ev.target) (ev.target as HTMLInputElement).value = '';
   }
+
+  // Flick input: a directional swipe across the deck pops a trick (a tap = ollie).
+  // We capture the down→up delta and route it through the same tap() the chips
+  // use, so the core loop stays untouched. Lives below the dock/prompt in
+  // z-order, so an actual button tap always wins over a flick.
+  let flickFrom: { x: number; y: number } | null = null;
+  function onFlickDown(e: PointerEvent) {
+    flickFrom = { x: e.clientX, y: e.clientY };
+  }
+  function onFlickUp(e: PointerEvent) {
+    if (!flickFrom) return;
+    const dx = e.clientX - flickFrom.x;
+    const dy = e.clientY - flickFrom.y;
+    flickFrom = null;
+    game.tap(resolveFlick(dx, dy).trick);
+  }
 </script>
 
 <!-- ── top bar: brand · score · combo · lives (playing) ────────────────── -->
@@ -79,6 +96,17 @@
       </div>
     </div>
   </header>
+{/if}
+
+<!-- ── flick field: swipe anywhere on the deck to pop a trick ───────────── -->
+{#if game.phase === 'playing'}
+  <div
+    class="flick-field"
+    onpointerdown={onFlickDown}
+    onpointerup={onFlickUp}
+    onpointercancel={() => (flickFrom = null)}
+    aria-hidden="true"
+  ></div>
 {/if}
 
 <!-- ── center: the timed trick prompt (ride the trail, type the word) ───── -->
@@ -172,7 +200,7 @@
   <footer class="dock">
     <button class="hint" onclick={summonKeyboard} aria-label="Show the keyboard to type a trick">
       <span class="hint-arrow" aria-hidden="true">▾</span>
-      <span class="hint-text">type or tap a move</span>
+      <span class="hint-text">flick the deck · tap a chip · or type</span>
       <span class="hint-arrow" aria-hidden="true">▾</span>
     </button>
     <div class="chips">
@@ -184,7 +212,12 @@
           onclick={() => game.tap(trick)}
         >
           <span class="chip-name">{trick.label}</span>
-          <span class="chip-pts">{trick.points}</span>
+          <span class="chip-meta">
+            {#if GLYPH_FOR_TRICK.get(trick.name)}
+              <span class="chip-flick" aria-hidden="true">{GLYPH_FOR_TRICK.get(trick.name)}</span>
+            {/if}
+            <span class="chip-pts">{trick.points}</span>
+          </span>
         </button>
       {/each}
     </div>
