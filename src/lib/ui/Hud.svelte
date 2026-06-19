@@ -56,10 +56,20 @@
     if (ev.target) (ev.target as HTMLInputElement).value = '';
   }
 
-  // Flick input: a directional swipe across the deck pops a trick (a tap = ollie).
-  // We capture the down→up delta and route it through the same tap() the chips
-  // use, so the core loop stays untouched. Lives below the dock/prompt in
-  // z-order, so an actual button tap always wins over a flick.
+  // Touch plays as a timing game: when the window names a target trick (with its
+  // flick glyph) you must flick THAT gesture in time. Detect a coarse (touch)
+  // pointer once and tell the store, so it picks gesture-performable targets and
+  // routes flicks through the timing match. Desktop keeps the keyboard loop.
+  $effect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      game.gestureMode = window.matchMedia('(pointer: coarse)').matches;
+    }
+  });
+
+  // Flick input: a directional swipe is matched against the open window's target
+  // (right gesture, right time = land; wrong = bail). A pure tap (no travel) is
+  // ignored so a stray touch never bails. Lives below the dock/prompt in z-order,
+  // so an actual chip tap always wins over a flick.
   let flickFrom: { x: number; y: number } | null = null;
   function onFlickDown(e: PointerEvent) {
     flickFrom = { x: e.clientX, y: e.clientY };
@@ -69,7 +79,9 @@
     const dx = e.clientX - flickFrom.x;
     const dy = e.clientY - flickFrom.y;
     flickFrom = null;
-    game.tap(resolveFlick(dx, dy).trick);
+    const flick = resolveFlick(dx, dy);
+    if (flick.tap) return; //  a stationary tap isn't a committed gesture
+    game.attempt(flick.trick);
   }
 </script>
 
@@ -109,13 +121,21 @@
   ></div>
 {/if}
 
-<!-- ── center: the timed trick prompt (ride the trail, type the word) ───── -->
+<!-- ── center: the timed trick prompt — flick the glyph (touch) or type it ─ -->
 {#if game.phase === 'playing' && game.windowOpen && game.target}
   <div class="prompt" class:shake={game.inputStatus === 'miss'} style:--c={game.target.color}>
-    <div class="prompt-tag">type it</div>
-    <div class="prompt-word">
-      <span class="hit">{game.typed}</span><span class="rest">{game.rest}</span>
-    </div>
+    {#if game.gestureMode}
+      <div class="prompt-tag">flick it</div>
+      <div class="prompt-word">
+        <span class="prompt-glyph" aria-hidden="true">{GLYPH_FOR_TRICK.get(game.target.name)}</span>
+        <span class="rest">{game.target.label}</span>
+      </div>
+    {:else}
+      <div class="prompt-tag">type it</div>
+      <div class="prompt-word">
+        <span class="hit">{game.typed}</span><span class="rest">{game.rest}</span>
+      </div>
+    {/if}
     <div class="prompt-bar"><div class="prompt-fill" style:transform="scaleX({game.windowFrac})"></div></div>
   </div>
 {/if}
@@ -209,7 +229,7 @@
           class="chip"
           class:armed={game.target === trick}
           style:--c={trick.color}
-          onclick={() => game.tap(trick)}
+          onclick={() => game.attempt(trick)}
         >
           <span class="chip-name">{trick.label}</span>
           <span class="chip-meta">

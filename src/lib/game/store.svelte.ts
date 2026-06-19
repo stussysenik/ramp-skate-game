@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import { surfacePoint, WIDTH } from './halfpipe';
 import { TRICKS, type Trick } from './tricks';
+import { GESTURE_TRICK_LIST } from './gestures';
 import { fetchBoard, submitScore } from './leaderboard';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
@@ -120,6 +121,14 @@ class GameState {
   private windowDur = 1; // sim-seconds the current window stays open
   inputStatus = $state<'idle' | 'typing' | 'miss'>('idle');
   private missClearAt = 0;
+
+  // ── input mode ──────────────────────────────────────────────────
+  // Touch plays as a timing/rhythm game: when the window opens it names a target
+  // trick (with its flick glyph) and you must perform THAT gesture in time. The
+  // HUD sets this from the device's pointer type. Desktop stays the keyboard
+  // "type the trick" loop. The mode also picks the target pool (gesture targets
+  // are drawn from the eight flick-mapped tricks, so each is performable).
+  gestureMode = $state(false);
 
   // ── score economy ───────────────────────────────────────────────
   score = $state(0);
@@ -245,11 +254,26 @@ class GameState {
     }
   }
 
-  /** Tap a chip (mobile) — lands the trick directly, ignoring the window. */
-  tap(trick: Trick) {
-    if (this.phase === 'ready') this.start();
+  /**
+   * Perform a trick by gesture (a deck flick) or by tapping its chip — the touch
+   * timing game. It only lands if it matches the open window's target; a wrong
+   * move in the window bails (right gesture, right time = land). Outside a window
+   * it's a no-op (you flicked between beats). Desktop keeps the keyboard path.
+   */
+  attempt(trick: Trick) {
+    if (this.phase === 'ready') {
+      this.start();
+      return;
+    }
     if (this.phase !== 'playing') return;
-    this.land(trick);
+    if (!this.windowOpen || !this.target) return; //  not your moment — no penalty
+    if (trick.name === this.target.name) {
+      this.land(this.target);
+    } else {
+      // wrong move while the window is open → bail (a blown attempt)
+      this.miss();
+      this.closeWindow();
+    }
   }
 
   /** Resolve a landed trick: hit-stop + camera kick + bank points. */
@@ -293,8 +317,14 @@ class GameState {
     this.inputStatus = 'idle';
   }
 
-  /** Choose the next target trick, scaling difficulty with the combo. */
+  /** Choose the next target trick, scaling difficulty with the combo. In the
+   *  touch timing game, targets come only from the eight flick-mapped tricks so
+   *  every target is performable by a gesture. */
   private pickTarget(): Trick {
+    if (this.gestureMode) {
+      const pool = GESTURE_TRICK_LIST.filter((t) => t !== this.target);
+      return pool[Math.floor(Math.random() * pool.length)] ?? GESTURE_TRICK_LIST[0];
+    }
     const maxTier = Math.min(3, 1 + Math.floor(this.combo / 4));
     const pool = TRICKS.filter((t) => t.tier <= maxTier && t !== this.target);
     return pool[Math.floor(Math.random() * pool.length)] ?? TRICKS[0];

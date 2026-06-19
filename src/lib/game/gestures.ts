@@ -78,3 +78,7 @@ export function resolveFlick(dx: number, dy: number): Flick {
 export const GLYPH_FOR_TRICK = new Map<string, string>(
   GESTURE_TRICKS.map((g) => [g.name, DIR_GLYPH[g.dir]]),
 );
+
+/** The eight gesture-performable tricks, as `Trick` objects. In the touch timing
+ *  game every target is drawn from this set, so each one is reachable by a flick. */
+export const GESTURE_TRICK_LIST: Trick[] = GESTURE_TRICKS.map((g) => TRICK_BY_NAME.get(g.name)!);

@@ -187,6 +187,12 @@ html, body {
 }
 .prompt-word .hit { color: var(--c); }
 .prompt-word .rest { color: var(--paper); opacity: 0.85; }
+/* touch timing game: the big flick-direction glyph before the trick name */
+.prompt-glyph {
+  color: var(--c); margin-right: 0.12em; display: inline-block;
+  -webkit-text-stroke: 2.5px var(--ink);
+  animation: combo-pop var(--t3) var(--ease-spring);
+}
 .prompt-bar {
   width: min(62vw, 300px); height: 12px; overflow: hidden;
   background: var(--paper); border: 2.5px solid var(--ink); border-radius: var(--pill); box-shadow: var(--stk-sm);
