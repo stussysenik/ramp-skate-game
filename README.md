@@ -1,33 +1,76 @@
-# 🛹 Ramp Skate
+# 🏟️ Ramp Olympics
 
-**Get on Ramp.** Type the trick, land the air. A keyboard-driven 3D half-pipe
-skating game — a creative-producer audition piece for Ramp, built with Svelte 5
-and Three.js.
+**Get on Ramp.** A suite of five bite-size 3D arcade events — pick your event,
+nail the timing, climb the board. Each one is one clean mechanic with a Ramp
+product stitched into the world. A creative-producer audition piece for Ramp,
+built with Svelte 5 and Three.js.
 
 ---
 
 ## The 1-minute version
 
-You auto-ride a pendulum across a half-pipe. Every time you rise toward a lip, a
-**trick window** opens and a trick name rides the trail — you race to *type* it
-(`kickflip`, `360`, `bigspin`) before you drop. Land it and the score + combo
-climb; miss three and your run goes on the **global leaderboard**.
+Pick an event from the **Ramp Olympics** front door. Each is a 30-second arcade
+run — a single skill window, a combo-multiplied score, and its own **global
+leaderboard**. One input convention everywhere: **flick on touch, keyboard on
+desktop.**
+
+| Event | Mechanic | Ramp product |
+| ----- | -------- | ------------ |
+| 🛹 **Skate** | type the trick at the lip (desktop) / flick-timed gestures (touch) | *time is money* |
+| 🏀 **Basketball** | flick-to-shoot from a new spot every attempt | *Bill Pay* |
+| 🎱 **Billiards** | line up the bank-shot angle geometry | *Treasury* |
+| ⚽ **Soccer** | bend the free kick around the wall | *Travel* |
+| 🏓 **Ping Pong** | rally on the timing beat | *Expense* |
 
 - **The hook is the pun.** *Get on Ramp* = drop in on the ramp / switch to Ramp.
   One earned wink — *“time is money. land both.”* — riffs on Ramp's own line.
-- **It reads clean.** One gentle slow-mo beat per window (no trippy lens FX), a
-  bold-but-disciplined poster palette (≈60/30/10, lime as the 10% accent), and
-  type that carries hierarchy on its own.
-- **Everyone can play.** Keyboard on desktop, big tap-chips + soft-keyboard on
-  mobile, and a shared leaderboard built to survive any network.
+- **It reads clean.** No trippy lens FX, a bold-but-disciplined poster palette
+  (≈60/30/10, lime as the brand mark), one coherent OKLCH accent family across
+  the five tiles, and type that carries hierarchy on its own.
+- **Everyone can play.** Keyboard on desktop, flick/tap on mobile, and a shared
+  per-event leaderboard built to survive any network.
+
+Skate shipped first and is the deepest worked example — the rest of this README
+uses it to show the engineering, then explains how the suite stays additive.
 
 Play it, then read on if you want the engineering.
 
 ## The 10-minute version
 
+### The suite is additive — one shell, one spine, N events
+
+The front door is a pure view over a **mode registry**
+([`src/lib/modes/registry.ts`](src/lib/modes/registry.ts)): each event is a plain
+descriptor (id, picker copy, accent, product tag) plus two **lazy** components —
+a Threlte `Scene` and an HTML `Hud`. The picker loads three-free; a mode's heavy
+3D code is code-split and only fetched when you pick it. Adding an event is purely
+additive: register it and it shows up — no other mode is touched.
+
+Every event after skate shares one spine, [`ArcadeRun`](src/lib/game/run.svelte.ts):
+a `ready → playing → over` phase machine, a timed run, a combo-multiplied score,
+and a per-event global leaderboard with name entry. A new event subclasses it and
+supplies only its own world — `reset()` to rack a fresh run and `step(dt)` to
+advance the physics. **Skate is wrapped, not rewritten** — its bespoke store ships
+untouched, so the live experience can never regress.
+
+Two more conventions keep five events from drifting into five inconsistent
+half-games:
+
+- **Shot camera** ([`shotCamera.ts`](src/lib/scene/shotCamera.ts)) — a
+  three-quarter view, elevated *and* offset off the firing axis, so a projectile
+  arc reads as a parabola instead of collapsing edge-on. Where the shooter moves
+  (basketball's spot-shooting), the camera *travels* with the spot so every
+  position controls the same.
+- **Visible aim + fixed targets** — physical targets stay bolted in world space
+  (no teleporting), the launch is *solved* from target distance so every spot is
+  reachable, and the aim geometry is drawn on screen (guide arc + live drag
+  preview). The math is made visible.
+
+The rest of this section is **skate**, the deepest event, as the worked example.
+
 ### One brain, two dumb views
 
-The whole game is a single reactive store — [`src/lib/game/store.svelte.ts`](src/lib/game/store.svelte.ts)
+The whole skate game is a single reactive store — [`src/lib/game/store.svelte.ts`](src/lib/game/store.svelte.ts)
 (Svelte 5 runes). The 3D scene and the HTML HUD are **pure projections** of it;
 neither simulates anything, so they can never drift out of sync. Add a field to
 the store and both surfaces see it the same frame.
@@ -104,13 +147,16 @@ Either path auto-injects the `KV_REST_API_*` vars the function expects.
 
 ```
 api/
-└─ scores.ts     # serverless leaderboard (GET top-N / POST a run)
+└─ scores.ts     # serverless leaderboard (GET top-N / POST a run), sharded per mode
 src/
 ├─ lib/
-│  ├─ game/      # store (the brain), tricks, matcher, leaderboard client
-│  ├─ scene/     # Threlte 3D: ramp, skater, neon trail, floating branding
-│  └─ ui/        # HUD overlay, logo, marketing copy
-├─ App.svelte    # composes the canvas + HUD, owns the physical keyboard
+│  ├─ modes/     # the mode registry — the additive event roster the picker reads
+│  ├─ game/      # skate store + ArcadeRun spine, per-event physics, trajectory,
+│  │             #   tricks/matcher, leaderboard client, audio + haptics
+│  ├─ scene/     # Threlte 3D per event (skate/basketball/billiards/soccer/pingpong),
+│  │             #   shared shot-camera + branding
+│  └─ ui/        # picker, per-event HUD overlays, logo, marketing copy
+├─ App.svelte    # thin router over the registry: picker → mount Scene + Hud
 └─ main.ts       # entry point
 openspec/        # spec-driven change history (see openspec/changes/)
 ```
