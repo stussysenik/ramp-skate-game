@@ -14,9 +14,9 @@
    */
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
-  import { bball, BALL_R, RIM_Y, RIM_R, HOOP_Z } from '../game/basketball.svelte';
+  import { bball, BALL_R, RIM_Y, RIM_R, HOOP_X, HOOP_Z } from '../game/basketball.svelte';
   import { ARC_R } from '../game/focalSpots';
-  import { BASKETBALL_SHOT_CAM, applyCameraShake, frameShotCam } from './shotCamera';
+  import { BASKETBALL_SHOT_CAM, applyCameraShake, frameSpotCam } from './shotCamera';
   import { makeProductBillboard, makeBillboardTexture, makeBasketballTexture } from './logoTexture';
 
   const boardTex = makeBillboardTexture(); //          ramp wordmark on the backboard
@@ -37,9 +37,19 @@
   let cam = $state<THREE.PerspectiveCamera>();
   let vw = $state(1280);
   let vh = $state(720);
-  const shotCam = $derived(frameShotCam(BASKETBALL_SHOT_CAM, { width: vw, height: vh }));
+  // The rim footprint the firing line is solved against (matches basketball.svelte).
+  const hoopGround = { x: HOOP_X, y: 0, z: HOOP_Z };
+  // The ¾ shot camera for the CURRENT shooting spot. The shooter moves every
+  // attempt, so this re-derives per spot; the camera damps toward it (below).
+  const shotCam = $derived(frameSpotCam(bball.spot, hoopGround, { width: vw, height: vh }));
   let ballSpin = $state<THREE.Group>();
-  const lookAt = $derived(new THREE.Vector3(...shotCam.lookAt));
+  // Persisted, frame-damped camera pose so it GLIDES from spot to spot (travels
+  // with the shooter) instead of cutting. Snapped to the first spot on frame 1.
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
+  const wantPos = new THREE.Vector3();
+  const wantLook = new THREE.Vector3();
+  let camReady = false;
   let spin = 0; //  ball roll accumulator while it flies
   let flow = $state(0); // animates the guide trail so it reads as a live, moving arc
 
@@ -63,22 +73,38 @@
     }
 
     if (!cam) return;
-    // Off-axis ¾ shot camera (shotCamera preset): elevated AND offset laterally
-    // off the firing axis, so the arc reads as a parabola and you see the ball
-    // drop *through* the ring. The hoop is bolted down, so the camera is fixed —
-    // only a make adds a brief decaying shake kick.
-    cam.lookAt(lookAt);
+    // Off-axis ¾ shot camera: elevated AND offset laterally off the firing axis,
+    // so the arc reads as a parabola and you see the ball drop *through* the ring.
+    // The shooter moves each attempt, so the camera TRAVELS with the spot —
+    // damping toward the spot's framing keeps "drag up" pointing at the rim from
+    // every position (otherwise a corner shot is unmakeable by default). A make
+    // adds a brief decaying shake kick on top.
+    wantPos.set(...shotCam.position);
+    wantLook.set(...shotCam.lookAt);
+    if (camReady) {
+      const a = 1 - Math.exp(-4 * dt); //  frame-rate-independent glide (τ≈0.25s)
+      camPos.lerp(wantPos, a);
+      camLook.lerp(wantLook, a);
+    } else {
+      camPos.copy(wantPos); //  no swing into the very first shot
+      camLook.copy(wantLook);
+      camReady = true;
+    }
+    cam.position.copy(camPos);
+    cam.lookAt(camLook);
     applyCameraShake(cam, bball.shake, bball.realClock);
   });
 </script>
 
 <svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
 
+<!-- position is owned by the damped travel in useTask; this is just the seed pose
+     before the first frame (the free-throw spot, which matches the seed). -->
 <T.PerspectiveCamera
   bind:ref={cam}
   makeDefault
   fov={shotCam.fov}
-  position={shotCam.position}
+  position={BASKETBALL_SHOT_CAM.position}
 />
 
 <!-- Bright, sunny arena light to match the skate event's poster-paint look. -->

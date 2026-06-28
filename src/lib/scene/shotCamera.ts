@@ -9,11 +9,14 @@
  * the elevation lets you see *into* the target (rim / pocket / goal) so a make is
  * legible. The subject sits in the lower foreground, the target framed beyond it.
  *
- * Because the target is fixed in world space, the camera is fixed too — the only
- * motion is a brief decaying shake on a successful shot. Every shot event reuses
- * this preset + shake so the suite frames its geometry the same way.
+ * When both the target AND the shooter are fixed, the camera is fixed too — the
+ * only motion is a brief decaying shake on a make. But where the SHOOTER moves
+ * between attempts (basketball's spot-shooting), the camera must travel with the
+ * shooter to keep that ¾ framing — see `frameSpotCam`. Every shot event reuses a
+ * preset + shake so the suite frames its geometry the same way.
  */
 import type * as THREE from 'three';
+import { horizFrame, type V3 } from '../game/trajectory';
 
 export interface ShotCamPreset {
   /** Camera world position: lateral + elevation offset off the firing axis. */
@@ -72,6 +75,61 @@ export const PINGPONG_SHOT_CAM: ShotCamPreset = {
 
 const BASE_ASPECT = 16 / 9;
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+/**
+ * The presets above frame a fixed shooter. Basketball breaks that: the rim is
+ * bolted down, but you shoot from a new spot every attempt (corner, wing, top).
+ * A camera that stays centred then frames the lane while you shoot from the
+ * corner — the firing line runs diagonally across the screen, so "drag up" no
+ * longer points at the rim and an honest shot misses. The shot is unmakeable by
+ * default.
+ *
+ * Fix: the camera travels with the shooter, rebuilding the ¾ framing around THIS
+ * spot's firing line, so every spot looks and controls like the free-throw shot
+ * that already feels right. The constants are calibrated so the free-throw spot
+ * (`{x:0, z:7}` → rim) reproduces BASKETBALL_SHOT_CAM exactly.
+ */
+const SPOT_CAM = {
+  back: 10, //     camera distance behind the shooter, along the firing line
+  side: 7, //      lateral ¾ offset that keeps the parabola from collapsing edge-on
+  height: 7.4, //  camera elevation
+  lookFwd: 4, //   how far past the shooter, toward the rim, the gaze is held
+  lookY: 3.2, //   gaze height — frames the shooter (foreground) and rim (beyond)
+  fov: 50,
+};
+
+/**
+ * The shot camera for a moving shooter: the ¾ framing of SPOT_CAM rebuilt around
+ * the `spot`→`target` firing line, with the same portrait widen/pull-back as
+ * `frameShotCam`. Damp toward this each frame so the camera glides to each new
+ * spot instead of snapping.
+ */
+export function frameSpotCam(spot: V3, target: V3, viewport: ShotCamViewport): ShotCamPreset {
+  const width = Math.max(1, viewport.width || 1);
+  const height = Math.max(1, viewport.height || 1);
+  const aspect = width / height;
+  const narrow = clamp01((BASE_ASPECT - aspect) / 1.1);
+  const short = clamp01((650 - height) / 260);
+  const pullback = 1 + narrow * 0.36 + short * 0.1;
+  const lift = 1 + narrow * 0.1;
+
+  const f = horizFrame(spot, target); // forward (fx,fz) toward rim · perp (px,pz) lateral
+  const back = SPOT_CAM.back * pullback;
+  const side = SPOT_CAM.side * pullback;
+  return {
+    position: [
+      spot.x + f.px * side - f.fx * back,
+      SPOT_CAM.height * lift,
+      spot.z + f.pz * side - f.fz * back,
+    ],
+    lookAt: [
+      spot.x + f.fx * SPOT_CAM.lookFwd,
+      SPOT_CAM.lookY + narrow * 0.18,
+      spot.z + f.fz * SPOT_CAM.lookFwd,
+    ],
+    fov: SPOT_CAM.fov + narrow * 12 + short * 3,
+  };
+}
 
 /**
  * Portrait phones compress horizontal FOV enough to crop fixed-target games.
