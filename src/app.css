@@ -505,6 +505,20 @@ html, body {
   transition: transform var(--t1) var(--ease-out), box-shadow var(--t1) var(--ease-out);
 }
 .mode-back:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+
+/* sound toggle — the back chip's twin on the right edge */
+.mode-mute {
+  position: absolute; top: max(var(--s3), env(safe-area-inset-top)); right: clamp(10px, 3.5vw, 26px);
+  z-index: var(--z-mark);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; min-height: 44px;
+  color: var(--ink); background: var(--glass); border: 2px solid var(--ink); border-radius: var(--pill);
+  box-shadow: var(--stk-sm); cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: transform var(--t1) var(--ease-out), box-shadow var(--t1) var(--ease-out);
+}
+.mode-mute:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.mode-mute[aria-pressed='true'] { opacity: 0.62; }
 /* Inside a mode, drop the mode's own top bar onto a second row so the back chip
    gets its own line. We steal VERTICAL space (always plentiful), never width —
    so the right-aligned stats can never be squeezed off the edge. */

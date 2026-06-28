@@ -16,6 +16,7 @@
  */
 import { fetchBoard, submitScore } from './leaderboard';
 import { haptic } from './haptics';
+import { sfx } from './audio.svelte';
 
 export interface Score {
   name: string;
@@ -105,6 +106,7 @@ export abstract class ArcadeRun {
     this.phase = 'playing';
     this.reset();
     haptic('go');
+    sfx('go');
   }
 
   /** Bank points at the live multiplier and extend the combo. Returns the gained
@@ -117,6 +119,7 @@ export abstract class ArcadeRun {
     this.score += gained;
     this.best = Math.max(this.best, this.score);
     haptic('score');
+    sfx('score', this.combo - 1); //  climb the pentatonic ladder one rung per bank
     return gained;
   }
 
@@ -124,6 +127,7 @@ export abstract class ArcadeRun {
   protected breakCombo() {
     this.combo = 0;
     haptic('fail');
+    sfx('fail');
   }
 
   // ── per-frame update, called from the scene's render loop ────────

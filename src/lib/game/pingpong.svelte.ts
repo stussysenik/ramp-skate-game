@@ -16,6 +16,7 @@
  */
 import { ArcadeRun } from './run.svelte';
 import { haptic } from './haptics';
+import { sfx } from './audio.svelte';
 import type { V3 } from './trajectory';
 
 const RUN_SECONDS = 55;
@@ -158,6 +159,7 @@ class PingPong extends ArcadeRun {
     this.launchToward(OPP_Z, aimX, this.pace * (smash ? 1.5 : 1), smash ? 1.6 : 3.2);
     if (smash) {
       haptic('big'); //  a put-away smash hits harder than a rally return
+      sfx('big', this.combo - 1);
       this.feedback = { kind: 'smash', gained };
       this.feedbackClearAt = this.realClock + 1.2;
       this.shake = Math.min(1, this.shake + 0.5);
@@ -173,6 +175,7 @@ class PingPong extends ArcadeRun {
     if (!this.shotWasSmash) {
       const gained = this.bank(2); // placement ace bonus (smashes were already paid)
       haptic('big'); //  an unreturnable placement is a winner
+      sfx('big', this.combo - 1);
       this.feedback = { kind: 'ace', gained };
       this.feedbackClearAt = this.realClock + 1.2;
       this.shake = Math.min(1, this.shake + 0.5);

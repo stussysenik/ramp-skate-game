@@ -29,6 +29,7 @@ import { TRICKS, type Trick } from './tricks';
 import { GESTURE_TRICK_LIST } from './gestures';
 import { fetchBoard, submitScore } from './leaderboard';
 import { haptic } from './haptics';
+import { sfx } from './audio.svelte';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
 const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
@@ -232,6 +233,7 @@ class GameState {
     this.armed = true;
     this.timeScale = 1;
     haptic('go');
+    sfx('go');
   }
 
   // ── in-window typing ────────────────────────────────────────────
@@ -293,8 +295,11 @@ class GameState {
     this.squashPulse = 1;
     this.hitStopUntil = this.realClock + HITSTOP; // freeze-frame punch
     this.kick(0.5 + Math.min(this.combo, 10) * 0.03);
-    // a stomped deep-cut (tier 3) or every fifth in a combo gets the richer pop
-    haptic(trick.tier >= 3 || this.combo % 5 === 0 ? 'big' : 'score');
+    // a stomped deep-cut (tier 3) or every fifth in a combo gets the richer pop;
+    // `combo - 1` walks the pentatonic ladder up one rung per consecutive land.
+    const rich = trick.tier >= 3 || this.combo % 5 === 0;
+    haptic(rich ? 'big' : 'score');
+    sfx(rich ? 'big' : 'score', this.combo - 1);
     this.closeWindow();
   }
 
@@ -305,6 +310,7 @@ class GameState {
     this.target = this.pickTarget();
     this.windowOpenedAt = this.clock;
     haptic('tap'); //  the window opened — a whisper "now" under the thumb
+    sfx('tap');
     // Window length tracks the swing time from the lip-climb through the air
     // back down — slower swings (low combo) give more time to read & type.
     // Tuned alongside the gentler slow-mo: less time-dilation means less real
@@ -429,6 +435,7 @@ class GameState {
     this.missed += 1;
     this.kick(0.85);
     haptic('fail'); //  the bail — a heavy "no" you feel in the thumb
+    sfx('fail');
     this.lives -= 1;
     if (this.lives <= 0) this.endRun();
   }

@@ -21,7 +21,7 @@
   let cam = $state<THREE.PerspectiveCamera>();
   let vw = $state(1280);
   let vh = $state(720);
-  const camPos = new THREE.Vector3(0, 8, 26);
+  const camPos = new THREE.Vector3(0, 7.4, 20);
   const look = new THREE.Vector3(0, 5, 0);
   const desired = new THREE.Vector3();
   const compactFrame = $derived(Math.max(0, Math.min(1, ((vh / Math.max(1, vw)) - 1.05) / 0.75)));
@@ -39,17 +39,20 @@
     const { x, y, facing, airing } = game.pose;
     const t = game.clock;
 
-    // Broadcast chase: follow the skater the way it's heading so you ride
-    // along, but stay pulled back enough to keep the whole bowl in frame.
+    // Ride-along chase: pan across the bowl *with* the skater and lift into
+    // the air on a boost, so the perspective travels with you instead of
+    // watching from the stands. Lead a touch into the travel direction and sit
+    // behind on Z / above on Y to keep the board and the lip in frame.
+    const follow = 0.92 - compactFrame * 0.14;
     desired.set(
-      x * (0.42 - compactFrame * 0.1) + facing * 2.2 + Math.sin(t * 0.4) * 1.4,
-      9.2 + compactFrame * 1.4 + y * 0.26,
-      31 + compactFrame * 7
+      x * follow + facing * 1.8 + Math.sin(t * 0.4) * 0.8,
+      7.4 + compactFrame * 1.8 + y * 0.52,
+      20 + compactFrame * 9
     );
-    damp(camPos, desired, 4.5, dt);
+    damp(camPos, desired, 5.0, dt);
     cam.position.copy(camPos);
 
-    look.set(x * (0.34 - compactFrame * 0.08) + facing * 1.0, 5.2 + compactFrame * 0.5 + y * 0.32, 0);
+    look.set(x * follow + facing * 0.8, 3.6 + compactFrame * 0.6 + y * 0.55, 0);
     cam.lookAt(look);
 
     // Gentle speed-reactive FOV punch during the air, plus a little lens
@@ -75,7 +78,7 @@
 
 <svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
 
-<T.PerspectiveCamera bind:ref={cam} makeDefault fov={45} position={[0, 9, 31]} />
+<T.PerspectiveCamera bind:ref={cam} makeDefault fov={45} position={[0, 7.4, 20]} />
 
 <!-- Bright daytime sky + soft light fog tuned to the light theme. -->
 <T.Color attach="background" args={['#dfeaff']} />

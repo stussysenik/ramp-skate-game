@@ -21,6 +21,7 @@ import { ArcadeRun } from './run.svelte';
 import { horizFrame, solveLaunchSpeed, sampleParabola, type V3 } from './trajectory';
 import { BBALL_SPOTS, spotForAttempt, type FocalSpot } from './focalSpots';
 import { haptic } from './haptics';
+import { sfx } from './audio.svelte';
 
 const RUN_SECONDS = 45;
 const GRAVITY = 24; //         world gravity (units/s²)
@@ -163,6 +164,7 @@ class Basketball extends ArcadeRun {
     this.shotsTaken += 1;
     this.guide = []; //  hide the guide while the ball is in the air
     haptic('light'); //  the ball left your hand
+    sfx('light');
   }
 
   protected step(dt: number) {
@@ -213,7 +215,10 @@ class Basketball extends ArcadeRun {
     // Spot value (deep threes > free throw) + swish bonus + money-ball bonus.
     const points = spot.value + (swish ? 1 : 0) + (spot.money ? 2 : 0);
     const gained = this.bank(points);
-    if (swish || spot.money) haptic('big'); //  a clean swish / money ball earns the richer pop
+    if (swish || spot.money) {
+      haptic('big'); //  a clean swish / money ball earns the richer pop
+      sfx('big', this.combo - 1);
+    }
     this.feedback = { kind: swish ? 'swish' : 'make', gained, money: spot.money };
     this.feedbackClearAt = this.realClock + 1.2;
     this.shake = Math.min(1, this.shake + (swish ? 0.9 : 0.6) + (spot.money ? 0.2 : 0));
