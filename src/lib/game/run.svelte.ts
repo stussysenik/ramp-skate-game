@@ -15,6 +15,7 @@
  * store, so both the 3D scene and the HTML HUD read one reactive singleton.
  */
 import { fetchBoard, submitScore } from './leaderboard';
+import { haptic } from './haptics';
 
 export interface Score {
   name: string;
@@ -103,20 +104,26 @@ export abstract class ArcadeRun {
     this.timeLeft = this.runSeconds;
     this.phase = 'playing';
     this.reset();
+    haptic('go');
   }
 
-  /** Bank points at the live multiplier and extend the combo. Returns the gained total. */
+  /** Bank points at the live multiplier and extend the combo. Returns the gained
+   *  total. The baseline success buzz fires here for every event; a game can
+   *  escalate to `haptic('big')` right after for a swish/goal/ace (the later call
+   *  supersedes this one, so there is no double-buzz). */
   protected bank(points: number): number {
     this.combo += 1;
     const gained = points * this.multiplier;
     this.score += gained;
     this.best = Math.max(this.best, this.score);
+    haptic('score');
     return gained;
   }
 
   /** Drop the combo back to zero (a miss). */
   protected breakCombo() {
     this.combo = 0;
+    haptic('fail');
   }
 
   // ── per-frame update, called from the scene's render loop ────────

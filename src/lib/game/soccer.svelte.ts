@@ -16,6 +16,7 @@
  */
 import { ArcadeRun } from './run.svelte';
 import { horizFrame, solveLaunchSpeed, type V3 } from './trajectory';
+import { haptic } from './haptics';
 
 const RUN_SECONDS = 50;
 const GRAVITY = 18;
@@ -196,6 +197,7 @@ class Soccer extends ArcadeRun {
     this.resolved = false;
     this.kicks += 1;
     this.guide = [];
+    haptic('light'); //  ball struck off the boot
   }
 
   protected step(dt: number) {
@@ -257,6 +259,7 @@ class Soccer extends ArcadeRun {
     const spot = this.current;
     const points = spot.value + (spot.money ? 2 : 0);
     const gained = this.bank(points);
+    haptic('big'); //  beating the keeper always earns the richer pop
     this.feedback = { kind: 'goal', gained, money: spot.money };
     this.feedbackClearAt = this.realClock + 1.3;
     this.shake = Math.min(1, this.shake + 0.6 + (spot.money ? 0.2 : 0));

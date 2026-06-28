@@ -28,6 +28,7 @@ import { surfacePoint, WIDTH } from './halfpipe';
 import { TRICKS, type Trick } from './tricks';
 import { GESTURE_TRICK_LIST } from './gestures';
 import { fetchBoard, submitScore } from './leaderboard';
+import { haptic } from './haptics';
 
 const POP_HEIGHT = 5.4; //    apex pop height on a landed trick
 const BASE_SPEED = 1.0; //    pendulum angular speed (rad/s); ramps with combo
@@ -230,6 +231,7 @@ class GameState {
     this.closeWindow();
     this.armed = true;
     this.timeScale = 1;
+    haptic('go');
   }
 
   // ── in-window typing ────────────────────────────────────────────
@@ -291,6 +293,8 @@ class GameState {
     this.squashPulse = 1;
     this.hitStopUntil = this.realClock + HITSTOP; // freeze-frame punch
     this.kick(0.5 + Math.min(this.combo, 10) * 0.03);
+    // a stomped deep-cut (tier 3) or every fifth in a combo gets the richer pop
+    haptic(trick.tier >= 3 || this.combo % 5 === 0 ? 'big' : 'score');
     this.closeWindow();
   }
 
@@ -300,6 +304,7 @@ class GameState {
     this.landedThisWindow = false;
     this.target = this.pickTarget();
     this.windowOpenedAt = this.clock;
+    haptic('tap'); //  the window opened — a whisper "now" under the thumb
     // Window length tracks the swing time from the lip-climb through the air
     // back down — slower swings (low combo) give more time to read & type.
     // Tuned alongside the gentler slow-mo: less time-dilation means less real
@@ -423,6 +428,7 @@ class GameState {
     this.bailClearAt = this.realClock + 1.0;
     this.missed += 1;
     this.kick(0.85);
+    haptic('fail'); //  the bail — a heavy "no" you feel in the thumb
     this.lives -= 1;
     if (this.lives <= 0) this.endRun();
   }

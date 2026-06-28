@@ -15,6 +15,7 @@
  * the 3D scene and the HUD, exactly like basketball.
  */
 import { ArcadeRun } from './run.svelte';
+import { haptic } from './haptics';
 
 const RUN_SECONDS = 60;
 export const BALL_R = 0.34; //   ball radius
@@ -184,6 +185,7 @@ class Billiards extends ArcadeRun {
     this.bankedThisShot = false;
     this.cueLine = [];
     this.bankLine = [];
+    haptic('light'); //  the cue struck
   }
 
   protected step(dt: number) {
@@ -262,6 +264,7 @@ class Billiards extends ArcadeRun {
     }
     const banked = this.bankedThisShot;
     const gained = this.bank(b.value + (banked ? 2 : 0));
+    if (banked || b.money) haptic('big'); //  a bank shot / gold yield ball pops harder
     this.feedback = { banked, money: b.money, gained };
     this.feedbackClearAt = this.realClock + 1.2;
     this.shake = Math.min(1, this.shake + (b.money ? 0.7 : 0.45) + (banked ? 0.2 : 0));
