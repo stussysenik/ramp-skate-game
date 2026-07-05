@@ -12,7 +12,8 @@
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
   import { game } from '../game/store.svelte';
-  import { RIG, damp, frameDt } from './rig';
+  import { RIG } from './rig';
+  import { CameraDirector, frameDt } from './camera';
   import PosterStage from './PosterStage.svelte';
   import Ramp from './Ramp.svelte';
   import Skater from './Skater.svelte';
@@ -24,9 +25,17 @@
   const BASE = { y: 10.5, z: 43 };
 
   let cam = $state<THREE.PerspectiveCamera>();
-  const camPos = new THREE.Vector3(0, BASE.y, BASE.z);
-  const look = new THREE.Vector3(0, 5, 0);
-  const desired = new THREE.Vector3();
+
+  // Calm hold on the 2.5D lens: uniform damping (no idle sway, no banking),
+  // a barely-there FOV breath, and a tiny landing/bail kick that decays fast.
+  const director = new CameraDirector(
+    {
+      posLambda: { x: 3.0, y: 3.0, z: 3.0 },
+      fovLambda: 4,
+      shake: { z: { amp: 0.018, freq: 60 }, x: { amp: 0.014, freq: 52, phase: 1.7 } },
+    },
+    { pos: { x: 0, y: BASE.y, z: BASE.z }, fov: RIG.fov },
+  );
 
   useTask((delta) => {
     game.update(delta);
@@ -34,31 +43,26 @@
     const dt = frameDt(delta);
     const { x, y, airing } = game.pose;
 
-    // Calm hold on the 2.5D lens: keep the whole bowl framed, drift a little
-    // toward the skater. No idle sway, no heading chase, no banking.
-    desired.set(x * 0.16, BASE.y + y * 0.12, BASE.z);
-    damp(camPos, desired, 3.0, dt);
-    cam.position.copy(camPos);
+    const frame = director.step(
+      {
+        // keep the whole bowl framed, drift a little toward the skater
+        pos: { x: x * 0.16, y: BASE.y + y * 0.12, z: BASE.z },
+        target: { x: x * 0.14, y: 5.2 + y * 0.16, z: 0 },
+        // a hair wider in the air / slow-mo for life, not a zoom rush
+        fov: RIG.fov + (airing ? 1.0 : 0) + game.slowmo * 1.0,
+        // the kick runs in *real* time so it reads through slow-mo
+        shake: game.shake,
+        clock: game.realClock,
+      },
+      dt,
+    );
 
-    look.set(x * 0.14, 5.2 + y * 0.16, 0);
-    cam.lookAt(look);
-
-    // Barely-there FOV breath: a hair wider in the air / slow-mo for life, not
-    // a zoom rush. (lookAt recomputes rotation each frame, so the kick below is
-    // added cleanly on top of a level horizon.)
-    const targetFov = RIG.fov + (airing ? 1.0 : 0) + game.slowmo * 1.0;
-    cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-4 * dt));
-
-    // The one motion allowed to pop: a small landing/bail kick in *real* time
-    // (so it reads through slow-mo) that decays fast — the frame settles right
-    // back to calm.
-    const sh = game.shake;
-    if (sh > 0.001) {
-      const k = sh * sh; // ease so small impulses stay subtle
-      const rt = game.realClock;
-      cam.rotation.z += Math.sin(rt * 60) * k * 0.018;
-      cam.rotation.x += Math.sin(rt * 52 + 1.7) * k * 0.014;
-    }
+    cam.position.set(frame.pos.x, frame.pos.y, frame.pos.z);
+    cam.lookAt(frame.target.x, frame.target.y, frame.target.z);
+    // roll rides cleanly on top of the level horizon lookAt just set
+    cam.rotation.x += frame.roll.x;
+    cam.rotation.z += frame.roll.z;
+    cam.fov = frame.fov;
     cam.updateProjectionMatrix();
   });
 </script>

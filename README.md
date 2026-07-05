@@ -24,10 +24,10 @@ Two pocket games in one **2.5D house style**, where every mechanic is a wink at 
 - **Ramp Skate** — you auto-ride a pendulum across a half-pipe; at every lip a **trick window** opens and a trick name rides the trail — *type* it (`kickflip`, `360`, `bigspin`) before you drop. Land it on the beat for double points; miss three and your run hits the board.
 - **Ramp Hoops** — a 3D, Messenger-instant basketball: **the swipe *is* the shot.** Flick up toward the ramp-branded rim, power has real bite, the ball keeps coming so you get lost in it, and when the clock hits zero you get one **buzzer-beater** — sink it to stay alive.
 - **One world.** Both games render on a single shallow, locked **2.5D camera rig** (poster-flat shading, parallax depth) so they read as siblings, not two apps. A slug router (`/`, `/skate`, `/hoops`) makes each deep-linkable.
-- **Juice with intent.** Procedural sound + a 112 BPM **musical beat** (act *on* the pulse → 2×), one always-accessible sound toggle, and **always-visible per-category leaderboards** (global, via Redis) so you always see who you're chasing.
+- **Juice with intent.** Procedural sound + a 112 BPM **musical beat** (act *on* the pulse → 2×), one always-accessible sound toggle, and an **always-visible global leaderboard** (via Redis) so you always see who you're chasing.
 - **Clean by construction.** The HUD is laid out in exclusive spatial zones — verified with a bounding-box overlap detector to be **zero-overlap** across both games × desktop + portrait.
 
-**Where it's going:** see **[VISION.md](VISION.md)** — the finance-games paradigm, an Olympic Village of events, a walkable avatar lobby, and the Godot-in-web-shell technical direction, all scoped as v2 milestones.
+**Where it's going:** see **[VISION.md](VISION.md)** — the finance-games paradigm, an Olympic Village of events, a walkable avatar lobby, and the Godot-in-web-shell technical direction, all scoped as v2 milestones. The next near-term step is a **mobile release on this web stack** (installable PWA first, an App/Play-Store wrap later) — specced in [`openspec/changes/add-mobile-release`](openspec/changes/add-mobile-release/). It's a separate track from Godot, which stays reserved for the v2 walkable world only.
 
 ---
 
@@ -39,7 +39,7 @@ Each game is a single reactive store (Svelte 5 runes) — [`game/store.svelte.ts
 
 ### The shared 2.5D rig
 
-[`scene/rig.ts`](src/lib/scene/rig.ts) + [`scene/PosterStage.svelte`](src/lib/scene/PosterStage.svelte) own the house look: a flattened low-FOV (≈34°) lens that kills deep-room convergence so depth reads as stacked parallax, plus shared poster lighting/fog/ground. Each game mounts it and only recolours two accent rim-lights — which is what makes the suite feel authored rather than assembled.
+[`scene/rig.ts`](src/lib/scene/rig.ts) + [`scene/PosterStage.svelte`](src/lib/scene/PosterStage.svelte) own the house look: a flattened low-FOV (≈34°) lens that kills deep-room convergence so depth reads as stacked parallax, plus shared poster lighting/fog/ground. Each game mounts it and only recolours two accent rim-lights — which is what makes the suite feel authored rather than assembled. How each game *flies* the camera lives in [`scene/camera.ts`](src/lib/scene/camera.ts), a **headless, engine-agnostic `CameraDirector`** (pure `{x,y,z}`, zero Three/Threlte imports): each game hands it a per-frame *Shot* and applies the returned *CameraFrame* (pos + look-at + fov + roll). New roster games get the house feel for free, and the frame contract is the seam a future Godot world consumes without a rewrite.
 
 ### Hoops: the swipe *is* the shot
 
@@ -51,7 +51,7 @@ Honest projectile motion in world metres. The forward power is *solved* from the
 
 ### The shared leaderboard (built for thousands of concurrent players)
 
-- **Server** — [`api/scores.ts`](api/scores.ts), a Vercel function. `GET` returns the global top-N per game; `POST` submits a run. Storage is an **Upstash Redis sorted set** per game: `ZADD` is atomic (safe under concurrent writes), `ZRANGE…REV` reads the top-N in one cheap call. Guardrails: score clamp, name sanitise, coarse per-IP rate limit.
+- **Server** — [`api/scores.ts`](api/scores.ts), a Vercel function. `GET` returns the global top-N; `POST` submits a run. Storage is a single **Upstash Redis sorted set**: `ZADD` is atomic (safe under concurrent writes), `ZRANGE…REV` reads the top-N in one cheap call. Guardrails: score clamp, name sanitise, coarse per-IP rate limit. *(The client already tags every request with its `game` id — sharding the set per game, `rsk:lb:v1:<game>`, is the next step so Skate and Hoops keep separate boards.)*
 - **Client** — [`leaderboard.ts`](src/lib/game/leaderboard.ts), dependency-free: per-request timeout (`AbortController`), retry with backoff + jitter, and a rule that only a trustworthy `200`+JSON board replaces the cache (a flaky 5xx or captive-portal page can't clobber a good board). If Redis is unreachable it falls back to the local board and the game never breaks.
 
 > _Why no Effect/RxJS?_ A ~40-line AbortController + retry loop covers every network condition without shipping a runtime to thousands of laptops.
@@ -68,10 +68,12 @@ Honest projectile motion in world metres. The forward power is *solved* from the
 | Backend | Vercel Functions + [Upstash Redis](https://upstash.com) | zero-infra serverless; a sorted set is the textbook leaderboard |
 | Hosting | [Vercel](https://vercel.com) | static SPA + the `/api` function deploy together; pushes to `main` auto-deploy |
 
+**Where the stack goes — Threlte now, Godot only for the world.** The whole pocket-game roster (Treasury → stacking, Travel → routing, Cards → matching) **stays on this Svelte 5 + Threlte web stack** — the loops are simple, the bundle is tiny, and *zero downloads / always loads, even offline* is a feature, not an accident. **Godot enters at exactly one milestone: the walkable avatar lobby + sandbox** (a real 3D world with physics and many concurrent players), and even then as an HTML5/WASM world **embedded inside this web shell — not a rewrite**. The pocket games never migrate; only the "world" does, and leaderboard/identity stay web-native throughout. Full v2 roadmap in **[VISION.md](VISION.md)**.
+
 ### Project structure
 
 ```
-api/scores.ts          # serverless leaderboard (GET top-N / POST a run), per game
+api/scores.ts          # serverless leaderboard (GET top-N / POST a run)
 src/
 ├─ App.svelte          # the shell: slug → view, mounts the one sound toggle
 ├─ lib/

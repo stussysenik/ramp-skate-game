@@ -18,7 +18,8 @@
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
   import { hoops, BALL_R, RIM_Y, RIM_R } from './store.svelte';
-  import { RIG, damp, frameDt } from '../scene/rig';
+  import { RIG } from '../scene/rig';
+  import { CameraDirector, frameDt } from '../scene/camera';
   import PosterStage from '../scene/PosterStage.svelte';
   import { makeBillboardTexture, makeBasketballTexture, makeProductBillboard } from '../scene/logoTexture';
 
@@ -37,10 +38,24 @@
   let cam = $state<THREE.PerspectiveCamera>();
   let hoop = $state<THREE.Group>();
   let ballSpin = $state<THREE.Group>();
-  const camPos = new THREE.Vector3(0, 5.4, 27);
-  const look = new THREE.Vector3(0, 3.9, -3);
   let spin = 0; // ball roll accumulator while it flies
   let hoopZ = -3; // gliding depth (eased toward the rack)
+
+  // Hold behind the ball, ease a little toward the rack's x (capped lead, no
+  // constant pan), and dolly z in tighter on the rim during the make-cam. The y
+  // for hoops never moves (constant 5.4); the kick pops in real time on a make.
+  const director = new CameraDirector(
+    {
+      posLambda: { x: 3, y: 3, z: 6 },
+      fovLambda: 6, // unused — hoops holds a constant lens
+      shake: {
+        z: { amp: 0.03, freq: 90 },
+        x: { amp: 0.024, freq: 67, phase: 1.3 },
+        y: { amp: 0.02, freq: 78, phase: Math.PI / 2 }, // cos(θ) = sin(θ + π/2)
+      },
+    },
+    { pos: { x: 0, y: 5.4, z: 27 }, fov: RIG.fov },
+  );
 
   useTask((delta) => {
     hoops.update(delta);
@@ -60,29 +75,23 @@
     }
 
     if (!cam) return;
-    // Hold behind the ball; ease a little toward the hoop's x so off-centre
-    // racks/drift stay framed (a capped lead — discipline, no constant pan).
-    const tx = hoops.hoopX * 0.18;
-    camPos.x += (tx - camPos.x) * (1 - Math.exp(-3 * dt));
-
-    // Restrained make-cam: a small dolly-in around the rim, then it settles.
     const punch = reduceMotion ? 0 : hoops.makeCam;
-    const targetZ = 27 - punch * 1.6;
-    camPos.z += (targetZ - camPos.z) * (1 - Math.exp(-6 * dt));
-    cam.position.copy(camPos);
+    const frame = director.step(
+      {
+        pos: { x: hoops.hoopX * 0.18, y: 5.4, z: 27 - punch * 1.6 },
+        target: { x: hoops.hoopX * 0.5, y: 3.9, z: hoopZ },
+        fov: RIG.fov,
+        shake: reduceMotion ? 0 : hoops.shake,
+        clock: hoops.realClock,
+      },
+      dt,
+    );
 
-    look.set(hoops.hoopX * 0.5, 3.9, hoopZ);
-    cam.lookAt(look);
-
-    // The one motion allowed to pop: a quick make/clank kick in real time.
-    const sh = reduceMotion ? 0 : hoops.shake;
-    if (sh > 0.001) {
-      const k = sh * sh;
-      const rt = hoops.realClock;
-      cam.rotation.z += Math.sin(rt * 90) * k * 0.03;
-      cam.rotation.x += Math.sin(rt * 67 + 1.3) * k * 0.024;
-      cam.rotation.y += Math.cos(rt * 78) * k * 0.02;
-    }
+    cam.position.set(frame.pos.x, frame.pos.y, frame.pos.z);
+    cam.lookAt(frame.target.x, frame.target.y, frame.target.z);
+    cam.rotation.x += frame.roll.x;
+    cam.rotation.y += frame.roll.y;
+    cam.rotation.z += frame.roll.z;
   });
 </script>
 

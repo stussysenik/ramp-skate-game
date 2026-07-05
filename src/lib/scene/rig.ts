@@ -1,5 +1,5 @@
 /**
- * rig.ts — the arcade's shared 2.5D camera language.
+ * rig.ts — the arcade's shared 2.5D lens.
  *
  * Both games render in the SAME Threlte engine through one shallow, locked,
  * low-FOV framing so they read as siblings — not two different 3D rooms. A low
@@ -8,12 +8,10 @@
  * *into*. That flattened, legible, one-thumb depth is what "2.5D" means here —
  * pocket-arcade readability with just enough dimension to feel premium.
  *
- * The camera POSITION still belongs to each game (skate frames the bowl, hoops
- * frames the rim); this module owns the shared lens + the damping math so the
- * two never drift apart.
+ * This module owns only the shared lens + sky/fog constants. How each game flies
+ * the camera (damping, look-at, shake) lives in the engine-agnostic `camera.ts`
+ * director, so the framing language can outlive the web rig.
  */
-import * as THREE from 'three';
-
 export const RIG = {
   /** Flattened lens — the 2.5D tell. Low enough to kill deep-room convergence,
    *  high enough to keep a little honest parallax between layers. */
@@ -21,13 +19,3 @@ export const RIG = {
   sky: '#dfeaff',
   fog: '#e7f0ff',
 } as const;
-
-/** Critically-damped smoothing toward a moving target (frame-rate independent). */
-export function damp(current: THREE.Vector3, goal: THREE.Vector3, lambda: number, dt: number) {
-  current.lerp(goal, 1 - Math.exp(-lambda * dt));
-}
-
-/** Clamp a raw frame delta so a stutter can't teleport the sim/camera. */
-export function frameDt(delta: number): number {
-  return Math.min(delta, 1 / 20);
-}
