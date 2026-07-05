@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/stussysenik/ramp-skate-game/compare/v1.4.1...v1.5.0) (2026-07-05)
+
+
+### Features
+
+* add scene camera module + mobile release openspec proposal ([8b71c7b](https://github.com/stussysenik/ramp-skate-game/commit/8b71c7b7c0a9e4c87daa62e9d2657a9d023ea40a))
+
 ## [1.4.1](https://github.com/stussysenik/ramp-skate-game/compare/v1.4.0...v1.4.1) (2026-06-19)
 
 
